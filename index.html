@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>豆格 · 拼豆图纸生成器</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1150px;padding:0 min(4%,44px);background:radial-gradient(#cee3f5 1px,transparent 1.2px) center/22px 22px,#e4f3ff;color:#152f48;font:14px/1.5 system-ui,sans-serif;--blue:#1664a1;--line:#dce4ed;--ink:#152f48}
+header,nav,.row,footer,.seg{display:flex;align-items:center;justify-content:space-between;gap:8px}
+strong{font-size:22px;letter-spacing:-1px}small,footer,a{color:#50647a;font-size:12px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:550}
+button:hover{filter:brightness(.96)}button:active{transform:scale(.97)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 332px;background:white;border:2px solid var(--ink);border-radius:24px;overflow:hidden;box-shadow:6px 7px var(--ink)}
+article{display:flex;flex-direction:column;overflow:hidden}
+nav{padding:15px 18px;border-bottom:1px solid var(--line)}
+.seg{background:#edf4fa;border-radius:12px;padding:4px;gap:0}
+.seg button{background:none;border:none;padding:7px 15px;color:#50647a;font-size:13px}
+.seg .on{background:white;box-shadow:0 1px 4px #0002;color:var(--ink)}
+#view{position:absolute;inset:0;overflow:auto;display:flex;padding:18px}
+canvas{margin:auto;flex:none;display:block}
+article>.row{padding:13px 18px;border-top:1px solid var(--line);font-size:13px}
+.zoom button{padding:4px 10px;font-size:16px}#reset{border:none;font-size:13px;padding:4px}
+label{display:block;margin:20px 0;font-weight:550}
+output{font:600 14px system-ui;color:var(--blue)}
+input{width:100%;accent-color:var(--blue);margin:13px 0 0;height:6px;cursor:pointer}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;max-height:164px;overflow:auto}
+#list button{display:flex;gap:4px;align-items:center;padding:6px 4px;font-size:12px;justify-content:center;border-radius:8px}
+i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001;flex:none}
+#list .active{border-color:#38342f;background:#f5f4f1}
+#download,#pick{background:#ffdf69;color:var(--ink);border:2px solid var(--ink);box-shadow:3px 4px var(--ink);width:100%;padding:14px;font-size:17px;font-weight:750;border-radius:13px}
+#download:active,#pick:active{transform:translate(2px,2px);box-shadow:1px 2px var(--ink)}
+footer{padding:25px 0;flex-wrap:wrap}svg{vertical-align:middle}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:12px}header{height:65px}#stage{min-height:clamp(265px,80vw,440px)}aside{padding:16px}nav,article>.row{padding:10px}.seg button{padding:6px 10px}header small{font-size:11px}.zoom{gap:2px}article>.row{font-size:12px}#pick{padding:10px}strong{font-size:19px}}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}nav>button{padding:7px 10px}.seg button{padding:7px 8px}}
+header{height:88px}
+aside{align-self:stretch;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;padding:26px}
+#stage{flex:1;position:relative;min-height:405px;background:radial-gradient(#d6dbe1 1px,transparent 1.2px) center/16px 16px,#fcfdff}
+#change,#save,#try{border:0;text-decoration:underline;text-underline-offset:4px;color:#556174;font-weight:450;background:none;padding:8px}
+#save{font-size:12px}
+#pick{margin:12px 0 18px}
+#pick svg{margin-right:9px}
+#intro{display:none}
+.start #intro{display:block}
+.start nav,.start article>.row,.start #editor{display:none}
+.start main{grid-template-columns:minmax(0,1.25fr) minmax(370px,1fr)}
+.start aside{padding:clamp(30px,3.5vw,50px);border-left:2px solid var(--ink);color:white;background:linear-gradient(140deg,#114e83,#207abb)}
+.start #stage{min-height:clamp(425px,60vh,560px)}
+.start #view{padding:18px}
+h1{font-size:clamp(34px,3.6vw,49px);line-height:1.42;letter-spacing:-.03em;margin:0;font-weight:850}
+h1 em{font-style:normal;color:var(--ink);display:inline-block;background:#ffdf69;line-height:1.28;padding:0 .13em .03em;border:2px solid var(--ink);border-radius:9px;box-shadow:3px 4px var(--ink);transform:rotate(-3deg);margin:0 .09em}
+p{color:#eef8ff;font-size:15px;line-height:1.85;margin:19px 0}
+#intro small{display:block;text-align:center;color:#e3f2ff}
+#try{display:block;margin:14px auto 0;font-size:13px;color:white}
+#clear{width:17px;height:17px;margin:0}
+#clearRow{justify-content:start;font-size:13px}
+#subject{margin:15px 0 19px}
+#subject button{color:var(--blue);padding:5px 0;border:none;font-size:13px}
+#status{display:block;margin-top:3px}
+#clearRow{margin:5px 0}
+dialog{border:2px solid var(--ink);border-radius:18px;color:inherit;width:min(94vw,600px);padding:18px}
+dialog::backdrop{background:#11253ac0}
+#savedImage{display:block;max-width:100%;max-height:62svh;margin:14px auto;-webkit-touch-callout:default}
+#trace{max-width:100%;max-height:57svh;touch-action:none;cursor:crosshair;background:#edf4fa;margin:14px auto}
+#apply{background:#ffdf69}
+dialog button{padding:8px}
+button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:550}
+summary small{float:right}
+#hint{display:block;margin-top:10px}
+#download:disabled{background:#aaa}
+@media(max-width:800px){
+ header{height:62px}
+ main{box-shadow:4px 5px var(--ink);border-radius:18px;gap:0}
+ #stage{min-height:clamp(235px,35svh,420px)}
+ .start main,main{grid-template-columns:minmax(0,1fr)}
+ aside,.start aside{padding:18px;border:0;border-top:1px solid var(--line)}
+ .start aside{border-top:2px solid var(--ink);padding:24px 16px 14px}
+ .start #stage{min-height:clamp(210px,35svh,350px)}
+ .start #view{padding:16px}
+ #intro{text-align:center}
+ h1{font-size:clamp(19px,6.3vw,33px)}
+ h1 br{display:none}
+ p{margin:12px auto 3px;font-size:13px;max-width:290px;text-wrap:balance}
+ #try{margin-top:6px}
+ label{margin:0 0 18px}
+ footer{font-size:11px}
+}
+</style>
+<body class="start">
+<header><div class="row"><svg width="36" height="36" viewBox="0 0 36 36"><g fill="#ea4938"><circle cx="10" cy="10" r="8"/><circle cx="26" cy="26" r="8"/><circle cx="26" cy="10" r="8" fill="#ffb537"/><circle cx="10" cy="26" r="8" fill="#ff9077"/></g><path stroke="#fff" stroke-width="5" d="M8 10h4m12 0h4M8 26h4m12 0h4"/></svg><strong>豆格</strong> 拼豆图纸生成器</div><small>图片仅在本机处理</small></header>
+<main>
+<article>
+<nav><div class="seg" id="tabs"><button>原图</button><button class="on">拼豆效果</button><button>色号图纸</button></div><button id="change">换图</button></nav>
+<div id="stage"><div id="view"><canvas id="art"></canvas></div></div>
+<div class="row"><span id="summary"></span><div class="row zoom"><button id="minus" aria-label="缩小">−</button><button id="reset" title="适应画布">100%</button><button id="plus" aria-label="放大">＋</button></div></div>
+</article>
+<aside>
+<input type="file" hidden id="file" accept="image/*">
+<div id="intro">
+<h1>把喜欢的图<br>变成<em>拼豆</em>图纸</h1>
+<p>自动匹配 MARD 色号，算好每色用量。<br>下载一张图，就能照着拼。</p>
+<button id="pick"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M4 18l5-5 3 3 5-6 4 5"/></svg>选择图片</button>
+<small>也可拖入或粘贴 JPG、PNG、WebP</small>
+<button id="try">用这只小猫试试</button>
+</div>
+<div id="editor">
+<label><span class="row">长边格数 <output id="sizeText"></output></span><input type="range" min="12" max="100" value="32" id="size"></label>
+<label><span class="row">最多用色 <output id="limitText"></output></span><input type="range" min="2" max="48" value="16" id="limit"></label>
+<div id="subject">
+<div class="row"><b>只拼主体</b><button id="outline">手动圈选</button></div>
+<label class="row" id="clearRow"><input type="checkbox" id="clear" checked>去掉底色 <small id="cleared"></small></label>
+<small id="status" role="status"></small>
+</div>
+<button id="download">↓　下载色号图纸</button>
+<details id="materials">
+<summary>配豆清单 <small>MARD · 221 色</small></summary>
+<small id="hint">点击色号，单独查看它的位置</small>
+<div id="list"></div>
+</details>
+<button id="save">另存拼豆效果图</button>
+</div>
+</aside>
+</main>
+<dialog id="selector">
+<div class="row"><b>沿主体边缘画一圈</b><button id="cancel">取消</button></div>
+<small>拖动画线，或依次点选轮廓。只保留圈内最大的一块。</small>
+<canvas id="trace"></canvas>
+<div class="row"><button id="auto">恢复自动</button><button id="redo">重画</button><button id="apply">完成圈选</button></div>
+</dialog>
+<dialog id="preview">
+<div class="row"><b>长按图片保存到相册</b><button id="done">完成</button></div>
+<img id="savedImage" alt="导出的拼豆图片">
+<a id="png">下载 PNG 文件</a>
+</dialog>
+<footer><span>社区色卡仅供参考，请以实物为准</span><span>色卡数据 <a href="https://github.com/makebead/craft-color-codes">craft-color-codes by MakeBead</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span></footer>
+<script>
+const $=id=>document.getElementById(id), palette=[{"code":"A1","name":"Light Amber","hex":"#FAF4C8","rgb":[250,244,200]},{"code":"A2","name":"Light Yellow","hex":"#FFFFD5","rgb":[255,255,213]},{"code":"A3","name":"Yellow","hex":"#FEFF8B","rgb":[254,255,139]},{"code":"A4","name":"Amber","hex":"#FBED56","rgb":[251,237,86]},{"code":"A5","name":"Amber","hex":"#F4D738","rgb":[244,215,56]},{"code":"A6","name":"Orange","hex":"#FEAC4C","rgb":[254,172,76]},{"code":"A7","name":"Vermilion","hex":"#FE8B4C","rgb":[254,139,76]},{"code":"A8","name":"Amber","hex":"#FFDA45","rgb":[255,218,69]},{"code":"A9","name":"Vermilion","hex":"#FF995B","rgb":[255,153,91]},{"code":"A10","name":"Vermilion","hex":"#F77C31","rgb":[247,124,49]},{"code":"A11","name":"Light Amber","hex":"#FFDD99","rgb":[255,221,153]},{"code":"A12","name":"Vermilion","hex":"#FE9F72","rgb":[254,159,114]},{"code":"A13","name":"Orange","hex":"#FFC365","rgb":[255,195,101]},{"code":"A14","name":"Red","hex":"#FD543D","rgb":[253,84,61]},{"code":"A15","name":"Yellow","hex":"#FFF365","rgb":[255,243,101]},{"code":"A16","name":"Light Yellow","hex":"#FFFF9F","rgb":[255,255,159]},{"code":"A17","name":"Amber","hex":"#FFE36E","rgb":[255,227,110]},{"code":"A18","name":"Orange","hex":"#FEBE7D","rgb":[254,190,125]},{"code":"A19","name":"Red","hex":"#FD7C72","rgb":[253,124,114]},{"code":"A20","name":"Amber","hex":"#FFD568","rgb":[255,213,104]},{"code":"A21","name":"Light Amber","hex":"#FFE395","rgb":[255,227,149]},{"code":"A22","name":"Yellow","hex":"#F4F57D","rgb":[244,245,125]},{"code":"A23","name":"Light Vermilion","hex":"#E6C9B7","rgb":[230,201,183]},{"code":"A24","name":"Light Yellow","hex":"#F7F8A2","rgb":[247,248,162]},{"code":"A25","name":"Amber","hex":"#FFD67D","rgb":[255,214,125]},{"code":"A26","name":"Amber","hex":"#FFC830","rgb":[255,200,48]},{"code":"B1","name":"Yellow","hex":"#E6EE31","rgb":[230,238,49]},{"code":"B2","name":"Green","hex":"#63F347","rgb":[99,243,71]},{"code":"B3","name":"Green","hex":"#9EF780","rgb":[158,247,128]},{"code":"B4","name":"Deep Green","hex":"#5DE035","rgb":[93,224,53]},{"code":"B5","name":"Deep Green","hex":"#35E352","rgb":[53,227,82]},{"code":"B6","name":"Mint","hex":"#65E2A6","rgb":[101,226,166]},{"code":"B7","name":"Deep Mint","hex":"#3DAF80","rgb":[61,175,128]},{"code":"B8","name":"Deep Green","hex":"#1C9C4F","rgb":[28,156,79]},{"code":"B9","name":"Dark Mint","hex":"#27523A","rgb":[39,82,58]},{"code":"B10","name":"Mint","hex":"#95D3C2","rgb":[149,211,194]},{"code":"B11","name":"Dark Lime","hex":"#5D722A","rgb":[93,114,42]},{"code":"B12","name":"Dark Mint","hex":"#166F41","rgb":[22,111,65]},{"code":"B13","name":"Lime","hex":"#CAEB7B","rgb":[202,235,123]},{"code":"B14","name":"Lime","hex":"#ADE946","rgb":[173,233,70]},{"code":"B15","name":"Dark Green","hex":"#2E5132","rgb":[46,81,50]},{"code":"B16","name":"Chartreuse","hex":"#C5ED9C","rgb":[197,237,156]},{"code":"B17","name":"Deep Lime","hex":"#9BB13A","rgb":[155,177,58]},{"code":"B18","name":"Yellow","hex":"#E6EE49","rgb":[230,238,73]},{"code":"B19","name":"Deep Mint","hex":"#24B88C","rgb":[36,184,140]},{"code":"B20","name":"Light Green","hex":"#C2F0CC","rgb":[194,240,204]},{"code":"B21","name":"Dark Teal","hex":"#156A6B","rgb":[21,106,107]},{"code":"B22","name":"Dark Teal","hex":"#0B3C43","rgb":[11,60,67]},{"code":"B23","name":"Dark Lime","hex":"#303A21","rgb":[48,58,33]},{"code":"B24","name":"Light Yellow","hex":"#EEFCA5","rgb":[238,252,165]},{"code":"B25","name":"Deep Mint","hex":"#4E846D","rgb":[78,132,109]},{"code":"B26","name":"Chestnut","hex":"#8D7A35","rgb":[141,122,53]},{"code":"B27","name":"Light Chartreuse","hex":"#CCE1AF","rgb":[204,225,175]},{"code":"B28","name":"Green","hex":"#9EE5B9","rgb":[158,229,185]},{"code":"B29","name":"Lime","hex":"#C5E254","rgb":[197,226,84]},{"code":"B30","name":"Light Lime","hex":"#E2FCB1","rgb":[226,252,177]},{"code":"B31","name":"Chartreuse","hex":"#B0E792","rgb":[176,231,146]},{"code":"B32","name":"Deep Lime","hex":"#9CAB5A","rgb":[156,171,90]},{"code":"C1","name":"Pale Green","hex":"#E8FFE7","rgb":[232,255,231]},{"code":"C2","name":"Light Teal","hex":"#A9F9FC","rgb":[169,249,252]},{"code":"C3","name":"Light Cyan","hex":"#A0E2FB","rgb":[160,226,251]},{"code":"C4","name":"Cyan","hex":"#41CCFF","rgb":[65,204,255]},{"code":"C5","name":"Deep Cyan","hex":"#01ACEB","rgb":[1,172,235]},{"code":"C6","name":"Sky","hex":"#50AAF0","rgb":[80,170,240]},{"code":"C7","name":"Deep Sky","hex":"#3677D2","rgb":[54,119,210]},{"code":"C8","name":"Deep Sky","hex":"#0F54C0","rgb":[15,84,192]},{"code":"C9","name":"Deep Blue","hex":"#324BCA","rgb":[50,75,202]},{"code":"C10","name":"Cyan","hex":"#3EBCE2","rgb":[62,188,226]},{"code":"C11","name":"Deep Teal","hex":"#28DDDE","rgb":[40,221,222]},{"code":"C12","name":"Dark Sky","hex":"#1C334D","rgb":[28,51,77]},{"code":"C13","name":"Light Sky","hex":"#CDE8FF","rgb":[205,232,255]},{"code":"C14","name":"Light Teal","hex":"#D5FDFF","rgb":[213,253,255]},{"code":"C15","name":"Deep Teal","hex":"#22C4C6","rgb":[34,196,198]},{"code":"C16","name":"Deep Sky","hex":"#1557A8","rgb":[21,87,168]},{"code":"C17","name":"Deep Teal","hex":"#04D1F6","rgb":[4,209,246]},{"code":"C18","name":"Dark Sky","hex":"#1D3344","rgb":[29,51,68]},{"code":"C19","name":"Deep Cyan","hex":"#1887A2","rgb":[24,135,162]},{"code":"C20","name":"Deep Sky","hex":"#176DAF","rgb":[23,109,175]},{"code":"C21","name":"Light Sky","hex":"#BEDDFF","rgb":[190,221,255]},{"code":"C22","name":"Teal","hex":"#67B4BE","rgb":[103,180,190]},{"code":"C23","name":"Light Sky","hex":"#C8E2FF","rgb":[200,226,255]},{"code":"C24","name":"Sky","hex":"#7CC4FF","rgb":[124,196,255]},{"code":"C25","name":"Light Teal","hex":"#A9E5E5","rgb":[169,229,229]},{"code":"C26","name":"Deep Cyan","hex":"#3CAED8","rgb":[60,174,216]},{"code":"C27","name":"Light Blue","hex":"#D3DFFA","rgb":[211,223,250]},{"code":"C28","name":"Light Sky","hex":"#BBCFED","rgb":[187,207,237]},{"code":"C29","name":"Deep Blue","hex":"#34488E","rgb":[52,72,142]},{"code":"D1","name":"Light Blue","hex":"#AEB4F2","rgb":[174,180,242]},{"code":"D2","name":"Blue","hex":"#858EDD","rgb":[133,142,221]},{"code":"D3","name":"Deep Blue","hex":"#2F54AF","rgb":[47,84,175]},{"code":"D4","name":"Dark Blue","hex":"#182A84","rgb":[24,42,132]},{"code":"D5","name":"Deep Purple","hex":"#B843C5","rgb":[184,67,197]},{"code":"D6","name":"Violet","hex":"#AC7BDE","rgb":[172,123,222]},{"code":"D7","name":"Deep Violet","hex":"#8854B3","rgb":[136,84,179]},{"code":"D8","name":"Light Violet","hex":"#E2D3FF","rgb":[226,211,255]},{"code":"D9","name":"Light Violet","hex":"#D5B9F8","rgb":[213,185,248]},{"code":"D10","name":"Dark Violet","hex":"#361851","rgb":[54,24,81]},{"code":"D11","name":"Light Blue","hex":"#B9BAE1","rgb":[185,186,225]},{"code":"D12","name":"Purple","hex":"#DE9AD4","rgb":[222,154,212]},{"code":"D13","name":"Deep Magenta","hex":"#B90095","rgb":[185,0,149]},{"code":"D14","name":"Deep Purple","hex":"#8B279B","rgb":[139,39,155]},{"code":"D15","name":"Dark Indigo","hex":"#2F1F90","rgb":[47,31,144]},{"code":"D16","name":"Light Indigo","hex":"#E3E1EE","rgb":[227,225,238]},{"code":"D17","name":"Light Blue","hex":"#C4D4F6","rgb":[196,212,246]},{"code":"D18","name":"Violet","hex":"#A45EC7","rgb":[164,94,199]},{"code":"D19","name":"Light Purple","hex":"#D8C3D7","rgb":[216,195,215]},{"code":"D20","name":"Deep Purple","hex":"#9C32B2","rgb":[156,50,178]},{"code":"D21","name":"Dark Purple","hex":"#9A009B","rgb":[154,0,155]},{"code":"D22","name":"Deep Blue","hex":"#333A95","rgb":[51,58,149]},{"code":"D23","name":"Pale Violet","hex":"#EBDAFC","rgb":[235,218,252]},{"code":"D24","name":"Blue","hex":"#7786E5","rgb":[119,134,229]},{"code":"D25","name":"Deep Blue","hex":"#494FC7","rgb":[73,79,199]},{"code":"D26","name":"Pale Violet","hex":"#DFC2F8","rgb":[223,194,248]},{"code":"E1","name":"Light Red","hex":"#FDD3CC","rgb":[253,211,204]},{"code":"E2","name":"Light Magenta","hex":"#FEC0DF","rgb":[254,192,223]},{"code":"E3","name":"Light Magenta","hex":"#FFB7E7","rgb":[255,183,231]},{"code":"E4","name":"Magenta","hex":"#E8649E","rgb":[232,100,158]},{"code":"E5","name":"Magenta","hex":"#F551A2","rgb":[245,81,162]},{"code":"E6","name":"Pink","hex":"#F13D74","rgb":[241,61,116]},{"code":"E7","name":"Deep Magenta","hex":"#C63478","rgb":[198,52,120]},{"code":"E8","name":"Pale Pink","hex":"#FFDBE9","rgb":[255,219,233]},{"code":"E9","name":"Magenta","hex":"#E970CC","rgb":[233,112,204]},{"code":"E10","name":"Deep Magenta","hex":"#D33793","rgb":[211,55,147]},{"code":"E11","name":"Light Vermilion","hex":"#FCDDD2","rgb":[252,221,210]},{"code":"E12","name":"Magenta","hex":"#F78FC3","rgb":[247,143,195]},{"code":"E13","name":"Deep Magenta","hex":"#B5006D","rgb":[181,0,109]},{"code":"E14","name":"Light Vermilion","hex":"#FFD1BA","rgb":[255,209,186]},{"code":"E15","name":"Light Pink","hex":"#F8C7C9","rgb":[248,199,201]},{"code":"E16","name":"Pale Vermilion","hex":"#FFF3EB","rgb":[255,243,235]},{"code":"E17","name":"Pale Pink","hex":"#FFE2EA","rgb":[255,226,234]},{"code":"E18","name":"Light Pink","hex":"#FFC7DB","rgb":[255,199,219]},{"code":"E19","name":"Light Pink","hex":"#FEBAD5","rgb":[254,186,213]},{"code":"E20","name":"Light Magenta","hex":"#D8C7D1","rgb":[216,199,209]},{"code":"E21","name":"Pink","hex":"#BD9DA1","rgb":[189,157,161]},{"code":"E22","name":"Magenta","hex":"#B785A1","rgb":[183,133,161]},{"code":"E23","name":"Deep Magenta","hex":"#937A8D","rgb":[147,122,141]},{"code":"E24","name":"Light Purple","hex":"#E1BCE8","rgb":[225,188,232]},{"code":"F1","name":"Vermilion","hex":"#FD957B","rgb":[253,149,123]},{"code":"F2","name":"Pink","hex":"#FC3D46","rgb":[252,61,70]},{"code":"F3","name":"Red","hex":"#F74941","rgb":[247,73,65]},{"code":"F4","name":"Pink","hex":"#FC283C","rgb":[252,40,60]},{"code":"F5","name":"Deep Pink","hex":"#E7002F","rgb":[231,0,47]},{"code":"F6","name":"Chestnut","hex":"#943630","rgb":[148,54,48]},{"code":"F7","name":"Dark Pink","hex":"#971937","rgb":[151,25,55]},{"code":"F8","name":"Deep Pink","hex":"#BC0028","rgb":[188,0,40]},{"code":"F9","name":"Pink","hex":"#E2677A","rgb":[226,103,122]},{"code":"F10","name":"Chestnut","hex":"#8A4526","rgb":[138,69,38]},{"code":"F11","name":"Espresso","hex":"#5A2121","rgb":[90,33,33]},{"code":"F12","name":"Pink","hex":"#FD4E6A","rgb":[253,78,106]},{"code":"F13","name":"Red","hex":"#F35744","rgb":[243,87,68]},{"code":"F14","name":"Light Pink","hex":"#FFA9AD","rgb":[255,169,173]},{"code":"F15","name":"Deep Pink","hex":"#D30022","rgb":[211,0,34]},{"code":"F16","name":"Light Vermilion","hex":"#FEC2A6","rgb":[254,194,166]},{"code":"F17","name":"Vermilion","hex":"#E69C79","rgb":[230,156,121]},{"code":"F18","name":"Vermilion","hex":"#D37C46","rgb":[211,124,70]},{"code":"F19","name":"Deep Pink","hex":"#C1444A","rgb":[193,68,74]},{"code":"F20","name":"Red","hex":"#CD9391","rgb":[205,147,145]},{"code":"F21","name":"Light Pink","hex":"#F7B4C6","rgb":[247,180,198]},{"code":"F22","name":"Light Pink","hex":"#FDC0D0","rgb":[253,192,208]},{"code":"F23","name":"Red","hex":"#F67E66","rgb":[246,126,102]},{"code":"F24","name":"Pink","hex":"#E698AA","rgb":[230,152,170]},{"code":"F25","name":"Red","hex":"#E54B4F","rgb":[229,75,79]},{"code":"G1","name":"Light Vermilion","hex":"#FFE2CE","rgb":[255,226,206]},{"code":"G2","name":"Light Vermilion","hex":"#FFC4AA","rgb":[255,196,170]},{"code":"G3","name":"Light Vermilion","hex":"#F4C3A5","rgb":[244,195,165]},{"code":"G4","name":"Orange","hex":"#E1B383","rgb":[225,179,131]},{"code":"G5","name":"Orange","hex":"#EDB045","rgb":[237,176,69]},{"code":"G6","name":"Deep Orange","hex":"#E99C17","rgb":[233,156,23]},{"code":"G7","name":"Brown","hex":"#9D5B3E","rgb":[157,91,62]},{"code":"G8","name":"Chestnut","hex":"#753832","rgb":[117,56,50]},{"code":"G9","name":"Orange","hex":"#E6B483","rgb":[230,180,131]},{"code":"G10","name":"Deep Orange","hex":"#D98C39","rgb":[217,140,57]},{"code":"G11","name":"Orange","hex":"#E0C593","rgb":[224,197,147]},{"code":"G12","name":"Light Orange","hex":"#FFC890","rgb":[255,200,144]},{"code":"G13","name":"Brown","hex":"#B7714A","rgb":[183,113,74]},{"code":"G14","name":"Brown","hex":"#8D614C","rgb":[141,97,76]},{"code":"G15","name":"Pale Amber","hex":"#FCF9E0","rgb":[252,249,224]},{"code":"G16","name":"Light Orange","hex":"#F2D9BA","rgb":[242,217,186]},{"code":"G17","name":"Chestnut","hex":"#78524B","rgb":[120,82,75]},{"code":"G18","name":"Light Orange","hex":"#FFE4CC","rgb":[255,228,204]},{"code":"G19","name":"Deep Vermilion","hex":"#E07935","rgb":[224,121,53]},{"code":"G20","name":"Deep Vermilion","hex":"#A94023","rgb":[169,64,35]},{"code":"G21","name":"Brown","hex":"#B88558","rgb":[184,133,88]},{"code":"H1","name":"Pale Violet","hex":"#FDFBFF","rgb":[253,251,255]},{"code":"H2","name":"Pale Teal","hex":"#FEFFFF","rgb":[254,255,255]},{"code":"H3","name":"Silver","hex":"#B6B1BA","rgb":[182,177,186]},{"code":"H4","name":"Grey","hex":"#89858C","rgb":[137,133,140]},{"code":"H5","name":"Dark Grey","hex":"#48464E","rgb":[72,70,78]},{"code":"H6","name":"Charcoal","hex":"#2F2B2F","rgb":[47,43,47]},{"code":"H7","name":"Black","hex":"#000000","rgb":[0,0,0]},{"code":"H8","name":"Pale Muted Red","hex":"#E7D6DB","rgb":[231,214,219]},{"code":"H9","name":"White","hex":"#EDEDED","rgb":[237,237,237]},{"code":"H10","name":"Pale Muted Red","hex":"#EEE9EA","rgb":[238,233,234]},{"code":"H11","name":"Off White","hex":"#CECDD5","rgb":[206,205,213]},{"code":"H12","name":"Pale Orange","hex":"#FFF5ED","rgb":[255,245,237]},{"code":"H13","name":"Pale Yellow","hex":"#F5ECD2","rgb":[245,236,210]},{"code":"H14","name":"Off White","hex":"#CFD7D3","rgb":[207,215,211]},{"code":"H15","name":"Light Grey","hex":"#98A6A8","rgb":[152,166,168]},{"code":"H16","name":"Deep Muted Red","hex":"#1D1414","rgb":[29,20,20]},{"code":"H17","name":"Pale Muted Red","hex":"#F1EDED","rgb":[241,237,237]},{"code":"H18","name":"Pale Yellow","hex":"#FFFDF0","rgb":[255,253,240]},{"code":"H19","name":"Pale Orange","hex":"#F6EFE2","rgb":[246,239,226]},{"code":"H20","name":"Light Grey","hex":"#949FA3","rgb":[148,159,163]},{"code":"H21","name":"Pale Yellow","hex":"#FFFBE1","rgb":[255,251,225]},{"code":"H22","name":"Light Muted Blue","hex":"#CACAD4","rgb":[202,202,212]},{"code":"H23","name":"Grey","hex":"#9A9D94","rgb":[154,157,148]},{"code":"M1","name":"Light Muted Green","hex":"#BCC6B8","rgb":[188,198,184]},{"code":"M2","name":"Muted Green","hex":"#8AA386","rgb":[138,163,134]},{"code":"M3","name":"Grey","hex":"#697D80","rgb":[105,125,128]},{"code":"M4","name":"Light Orange","hex":"#E3D2BC","rgb":[227,210,188]},{"code":"M5","name":"Light Yellow","hex":"#D0CCAA","rgb":[208,204,170]},{"code":"M6","name":"Muted Yellow","hex":"#B0A782","rgb":[176,167,130]},{"code":"M7","name":"Muted Orange","hex":"#B4A497","rgb":[180,164,151]},{"code":"M8","name":"Muted Red","hex":"#B38281","rgb":[179,130,129]},{"code":"M9","name":"Muted Orange","hex":"#A58767","rgb":[165,135,103]},{"code":"M10","name":"Light Muted Pink","hex":"#C5B2BC","rgb":[197,178,188]},{"code":"M11","name":"Muted Pink","hex":"#9F7594","rgb":[159,117,148]},{"code":"M12","name":"Dark Muted Red","hex":"#644749","rgb":[100,71,73]},{"code":"M13","name":"Orange","hex":"#D19066","rgb":[209,144,102]},{"code":"M14","name":"Red","hex":"#C77362","rgb":[199,115,98]},{"code":"M15","name":"Grey","hex":"#757D78","rgb":[117,125,120]}]
+const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
+const sample=make(32,32)
+function pixel(x,y,k){
+ sample.fillStyle=({k:'#482d2a',o:'#ffac44',b:'#d7692b',w:'#fff6de',p:'#ff9a94',r:'#f8413a',d:'#ca2437',g:'#538146',l:'#91c347',y:'#ffd54d'})[k]
+ sample.fillRect(x,y,1,1)
+}
+function sprite(x,y,lines){
+ lines.forEach((line,j)=>[...line].forEach((k,i)=>{if(k!=='.')pixel(x+i,y+j,k)}))
+}
+sprite(3,2,[
+'....kkk............kkk....',
+'...kookk..........kkook...',
+'...kooo kk........kk oook...'.replaceAll(' ',''),
+'..koppookkkkkkkkkkooppok..',
+'..kopppooobbobb ooopppok..'.replace(' ','o'),
+'..koppoooobbobbooooppook..',
+'..kooooooooboboooooooo ok..'.replace(' ','o'),
+'.kooooooooooooooooooooook.',
+'.kbboooooooooooooooooobbk.',
+'kooooooookooooookooooooook',
+'kooookkkooooooooookkkooook',
+'kwooookkoowwwwwwookkooowwk',
+'kwooookkowwwwwwwwokkooowwk',
+'kwwwpppwwwwwkkwwwwwpppwwwk',
+'.kwwpppwwwkwkkwkwwwpppwwk.',
+'.kwwwwwwwwwkwwkwwwwwwwwwk.',
+'..kkwwwwwwwwwwwwwwwwwwkk..',
+'....koowwwwwwwwwwwwwok....',
+'...koowwwwwwwwwwwwwwook...',
+'...kbowwwwwwwwwwwwwwobk...',
+'..koowwwwwwwwwwwwwwwwook..',
+'..kb owwwwwwwwwwwwwww obk..'.replaceAll(' ','o'),
+'..koowwwwwwwwwwwwwwwwook..',
+'..koowwwwwwwwwwwwwwwwook..',
+'..kwwwkwwwwwwwwwwwwkwwwk..',
+'..kwwwwkwwwwwwwwwwkwwwwk..',
+'...kwwwkkkkkkkkkkkkwwwk...',
+'....kkk............kkk....'])
+sprite(9,18,['......kk......','...kkkglkkk...','..kllglglglk..','.kkggglggggkk.','krrrggggggrrdk','krwwrrggrrrrdk','krwrryrrryrrdk','.kryrrrrrrydk.','.kdrrryrrrddk.','..kdryrryddk..','...kdr rrddk...'.replace(' ','r'),'....kddddk....','.....kkkk.....'])
+sprite(6,21,['.kkkk.','kwwwwk','kwwwwk','kwwwk.','.kkk..'])
+sprite(20,21,['.kkkk.','kwwwwk','kwwwwk','.kwwwk','..kkk.'])
+sprite(0,6,['..y..','..y..','yyyyy','..y..','..y..'])
+sprite(26,1,['.rr.rr','rrrrrr','.rrrr.','..rr..'])
+sprite(27,20,['..y..','.yyy.','yyyyy','.yyy.','..y..'])
+function lab([r,g,b]){
+ const [R,G,B]=[r,g,b].map(v=>v<=10?v/3294.6:((v/255+.055)/1.055)**2.4)
+ const l=Math.cbrt(.41222*R+.53633*G+.05145*B),m=Math.cbrt(.2119*R+.6807*G+.1074*B),s=Math.cbrt(.0883*R+.28172*G+.62998*B)
+ return [.21045*l+.79362*m-.00407*s,1.978*l-2.429*m+.451*s,.0259*l+.7828*m-.8087*s]
+}
+for(const c of palette)c.lab=lab(c.rgb)
+function dist(a,b){return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2}
+function nearest(p,set){
+ let best,d=Infinity
+ for(const c of set){const t=dist(p,c.lab);if(t<d){d=t;best=c}}
+ return best
+}
+let source=sample.canvas,w,h,cells,items,mode=1,focusCode='',zoom=1
+function count(arr){
+ const map=new Map()
+ for(const c of arr)if(c)map.set(c,(map.get(c)||0)+1)
+ return [...map].sort((a,b)=>b[1]-a[1])
+}
+function background(pixels){
+ const edge=[]
+ for(let i=0;i<pixels.length;i++){
+  if(i<w||i>=pixels.length-w||i%w===0||i%w===w-1)edge.push(i)
+ }
+ const near=(a,b)=>a&&b&&dist(a,b)<.055**2
+ const corners=[0,w-1,pixels.length-w,pixels.length-1].map(i=>pixels[i])
+ const base=corners.find(p=>p&&corners.filter(q=>near(p,q)).length>=3)
+ if(!base)return []
+ const queue=edge.filter(i=>near(pixels[i],base))
+ if(queue.length<edge.length*.72)return []
+ const visited=new Set(queue)
+ function add(i){
+  if(!visited.has(i)&&near(pixels[i],base)){visited.add(i);queue.push(i)}
+ }
+ for(const i of queue){
+  if(i%w)add(i-1)
+  if(i%w!==w-1)add(i+1)
+  add(i-w);add(i+w)
+ }
+ return pixels.some((p,i)=>p&&!visited.has(i))?queue:[]
+}
+function neighbors(i){
+ const next=[i-w,i+w]
+ if(i%w)next.push(i-1)
+ if(i%w!==w-1)next.push(i+1)
+ return next
+}
+function keepMain(pixels){
+ const seen=new Uint8Array(pixels.length)
+ let main=[],groups=0
+ for(let start=0;start<pixels.length;start++){
+  if(!pixels[start]||seen[start])continue
+  groups++
+  const region=[]
+  function add(i){
+   if(pixels[i]&&!seen[i]){seen[i]=1;region.push(i)}
+  }
+  add(start)
+  for(const i of region)for(const j of neighbors(i))add(j)
+  if(region.length>main.length)main=region
+ }
+ if(groups>1){
+  for(const i of main)seen[i]=0
+  for(let i=0;i<seen.length;i++)if(seen[i])pixels[i]=null
+ }
+ return groups
+}
+// Find a single bond whose loss would separate two pieces of at least four beads.
+function thinBond(pixels){
+ const total=pixels.filter(Boolean).length
+ if(total<8)return false
+ const seen=new Int32Array(pixels.length),low=seen.slice(),size=seen.slice()
+ let clock=0
+ const stack=[]
+ function visit(i,parent){
+  seen[i]=low[i]=++clock
+  size[i]=1
+  stack.push({i,parent,next:neighbors(i)})
+ }
+ visit(pixels.findIndex(Boolean),-1)
+ while(stack.length){
+  const {i,parent,next}=stack.at(-1)
+  if(next.length){
+   const j=next.pop()
+   if(!pixels[j]||j===parent)continue
+   if(seen[j])low[i]=Math.min(low[i],seen[j])
+   else visit(j,i)
+  }else{
+   stack.pop()
+   if(parent<0)continue
+   if(low[i]>seen[parent]&&size[i]>=4&&total-size[i]>=4)return true
+   size[parent]+=size[i]
+   low[parent]=Math.min(low[parent],low[i])
+  }
+ }
+ return false
+}
+function trimSelection(pixels){
+ let left=w,right=0,top=h,bottom=0
+ pixels.forEach((p,i)=>{
+  if(!p)return
+  const x=i%w,y=Math.floor(i/w)
+  left=Math.min(left,x);right=Math.max(right,x)
+  top=Math.min(top,y);bottom=Math.max(bottom,y)
+ })
+ const stride=w
+ w=right-left+1;h=bottom-top+1
+ return Array.from({length:w*h},(_,i)=>pixels[(top+Math.floor(i/w))*stride+left+i%w])
+}
+let selection=null,draft=[],drawing=false
+function path(points,width,height){
+ const shape=new Path2D()
+ for(const [x,y] of points)shape.lineTo(x*width,y*height)
+ shape.closePath()
+ return shape
+}
+function convert(){
+ const n=+$('size').value,max=+$('limit').value,scale=n/Math.max(source.width,source.height)
+ w=Math.max(1,Math.round(source.width*scale));h=Math.max(1,Math.round(source.height*scale))
+ $('sizeText').value=n+' 格';$('limitText').value=max+' 色'
+ const ctx=make(w,h)
+ ctx.imageSmoothingQuality='high'
+ ctx.imageSmoothingEnabled=source!==sample.canvas
+ ctx.drawImage(source,0,0,w,h)
+ const data=ctx.getImageData(0,0,w,h).data
+ let pixels=Array.from({length:w*h},(_,i)=>data[i*4+3]<128?null:lab(data.subarray(4*i,4*i+3)))
+ const transparent=pixels.includes(null)
+ const empty=selection||transparent?[]:background(pixels)
+ $('clearRow').hidden=!empty.length
+ $('cleared').textContent=$('clear').checked?`已留空 ${empty.length} 格`:'保留原背景'
+ if($('clear').checked)for(const i of empty)pixels[i]=null
+ if(selection){
+  const shape=path(selection,w,h)
+  for(let i=0;i<pixels.length;i++)if(!ctx.isPointInPath(shape,i%w+.5,Math.floor(i/w)+.5))pixels[i]=null
+ }
+ const groups=keepMain(pixels)
+ if(selection&&groups)pixels=trimSelection(pixels)
+ const notes=[]
+ if(selection)notes.push('已按圈选范围保留主体')
+ else if(!transparent&&!empty.length)notes.push('底色不明显，可手动圈选主体')
+ if(groups>1)notes.push(`已去除 ${groups-1} 块分离部分`)
+ if(thinBond(pixels))notes.push('有单颗宽的连接，可能易断')
+ $('status').textContent=groups?(notes.join(' · ')||'图案已连成一片'):'没有可拼的格子，请重新圈选或换图'
+ $('outline').textContent=selection?'调整圈选':'手动圈选'
+ cells=pixels.map(p=>p&&nearest(p,palette))
+ items=count(cells)
+ if(items.length>max){
+  const chosen=[items[0][0]]
+  while(chosen.length<max){
+   let score=-1,next
+   for(const [c,num] of items){
+    const cost=num*dist(c.lab,nearest(c.lab,chosen).lab)
+    if(cost>score){score=cost;next=c}
+   }
+   chosen.push(next)
+  }
+  cells=pixels.map(p=>p&&nearest(p,chosen));items=count(cells)
+ }
+ focusCode=''
+ $('summary').textContent=`${w} × ${h} 格　${items.length} 色　${cells.filter(Boolean).length} 颗`
+ $('list').replaceChildren()
+ for(const [c,num] of items){
+  const btn=document.createElement('button')
+  btn.innerHTML=`<i style="background:${c.hex}"></i>${c.code}<small>×${num}</small>`
+  btn.onclick=()=>{
+   focusCode=focusCode===c.code?'':c.code
+   for(const b of $('list').children)b.classList.toggle('active',b===btn&&!!focusCode)
+   if(mode===0)mode=1
+   show()
+  }
+  $('list').append(btn)
+ }
+ for(const id of ['download','save'])$(id).disabled=!items.length
+ show()
+}
+function render(type,exporting=false){
+ if(type===0){
+  const scale=1600/Math.max(source.width,source.height)
+  const original=make(Math.max(1,Math.round(source.width*scale)),Math.max(1,Math.round(source.height*scale)))
+  original.imageSmoothingEnabled=source!==sample.canvas
+  original.drawImage(source,0,0,original.canvas.width,original.canvas.height)
+  return original.canvas
+ }
+ const chart=type===2,step=chart?38:30,pad=chart?46:0
+ const width=Math.max(w*step+2*pad,exporting&&chart?760:1)
+ const cols=Math.floor((width-60)/155)
+ const top=chart&&exporting?110:pad
+ const height=h*step+top+pad+(chart&&exporting?110+48*Math.ceil(items.length/cols):0)
+ const g=make(width,height)
+ if(chart||exporting){g.fillStyle='#fff';g.fillRect(0,0,width,height)}
+ g.textAlign='center';g.textBaseline='middle'
+ const left=(width-w*step)/2
+ for(let i=0;i<cells.length;i++){
+  const c=cells[i]
+  const x=left+(i%w+.5)*step,y=top+(Math.floor(i/w)+.5)*step
+  if(!c){
+   if(chart){g.globalAlpha=1;g.fillStyle=(i%w+Math.floor(i/w))%2?'#eff1f4':'#fafbfc';g.fillRect(x-19,y-19,38,38)}
+   continue
+  }
+  g.globalAlpha=!exporting&&focusCode&&c.code!==focusCode?.12:1
+  if(chart){
+   g.fillStyle=c.hex;g.fillRect(x-19,y-19,38,38)
+   g.fillStyle=c.lab[0]>.64?'#211f1e':'white';g.font='bold 15px Arial';g.fillText(c.code,x,y+1)
+  }else{
+   function dot(dy,r,color){g.beginPath();g.arc(x,y+dy,r,0,Math.PI*2);g.fillStyle=color;g.fill()}
+   dot(1,14.8,c.hex);dot(1,14.8,'#30140044');dot(-.7,14.3,c.hex)
+   dot(0,5.6,'#33190060');dot(1,4.2,'#fffdf6')
+   g.beginPath();g.arc(x,y,12,3.7,5.2);g.strokeStyle='#ffffff70';g.lineWidth=1.6;g.stroke()
+  }
+ }
+ g.globalAlpha=1
+ if(chart){
+  g.font='16px Arial';g.fillStyle='#443f3b'
+  for(let axis=0;axis<2;axis++){
+   const n=axis?h:w
+   for(let i=0;i<=n;i++){
+    const pos=(axis?top:left)+step*i
+    g.lineWidth=i%5===0||i===n?2:1;g.strokeStyle=g.lineWidth===2?'#3339':'#3333';g.beginPath()
+    if(axis){g.moveTo(left,pos);g.lineTo(left+w*step,pos);if(i<n)for(const x of [left-23,left+w*step+23])g.fillText(i+1,x,pos+19)}
+    else{g.moveTo(pos,top);g.lineTo(pos,top+h*step);if(i<n)for(const y of [top-21,top+h*step+21])g.fillText(i+1,pos+19,y)}
+    g.stroke()
+   }
+  }
+  if(exporting){
+   g.textAlign='left';g.font='bold 26px system-ui'
+   g.fillText(`豆格   /   MARD 221     ${w} × ${h} 格     ${items.length} 色     ${cells.filter(Boolean).length} 颗`,32,34)
+   g.font='21px Arial'
+   items.forEach(([c,num],i)=>{
+    const x=32+i%cols*155,y=top+h*step+60+48*Math.floor(i/cols)
+    g.fillStyle=c.hex;g.fillRect(x,y,30,30);g.strokeStyle='#0003';g.strokeRect(x,y,30,30)
+    g.fillStyle='#222';g.fillText(`${c.code} × ${num}`,x+40,y+16)
+   })
+   g.font='16px Arial';g.fillText('Color data: craft-color-codes by MakeBead · makebead.com · CC BY 4.0',32,height-32)
+  }
+ }
+ return g.canvas
+}
+function fit(){
+ const v=$('view'),a=$('art'),ratio=Math.min((v.clientWidth-36)/a.width,(v.clientHeight-36)/a.height)*zoom
+ const factor=document.body.classList.contains('start')?.86:1
+ a.style.width=a.width*ratio*factor+'px';a.style.height=a.height*ratio*factor+'px'
+ $('reset').textContent=Math.round(zoom*100)+'%'
+}
+function show(){
+ const a=$('art'),img=render(mode)
+ a.width=img.width;a.height=img.height;a.getContext('2d').drawImage(img,0,0)
+ Array.from($('tabs').children).forEach((btn,i)=>btn.classList.toggle('on',i===mode))
+ $('hint').textContent=!items.length?'没有可见色块，请换图':focusCode?`正在查看 ${focusCode}，再点一次取消`:'点击色号，单独查看它的位置'
+ fit()
+}
+Array.from($('tabs').children).forEach((b,i)=>b.onclick=()=>{
+ mode=i
+ if(i===0){focusCode='';for(const btn of $('list').children)btn.classList.remove('active')}
+ show()
+ if(i===2&&zoom===1)magnify(Math.max(1,Math.min(12,26*$('art').width/(38*$('art').clientWidth))))
+ if(i!==2&&zoom!==1)magnify(1)
+})
+function magnify(value){
+ const v=$('view'),ratio=value/zoom
+ zoom=value;fit()
+ v.scrollLeft=(v.scrollLeft+v.clientWidth/2)*ratio-v.clientWidth/2
+ v.scrollTop=(v.scrollTop+v.clientHeight/2)*ratio-v.clientHeight/2
+}
+$('plus').onclick=()=>magnify(Math.min(12,zoom*1.5))
+$('minus').onclick=()=>magnify(Math.max(1,zoom/1.5))
+$('reset').onclick=()=>magnify(1)
+new ResizeObserver(fit).observe($('stage'))
+$('size').oninput=$('limit').oninput=$('clear').onchange=()=>{if(!mode)mode=1;convert()}
+$('try').onclick=()=>{document.body.classList.remove('start');fit()}
+const trace=$('trace'),pen=trace.getContext('2d')
+function drawOutline(){
+ const {width,height}=trace
+ pen.clearRect(0,0,width,height)
+ pen.imageSmoothingEnabled=source!==sample.canvas
+ pen.drawImage(source,0,0,width,height)
+ $('apply').disabled=draft.length<3
+ if(!draft.length)return
+ const line=path(draft,width,height)
+ const mask=new Path2D(line)
+ mask.rect(0,0,width,height)
+ pen.fillStyle='#142b4688';pen.fill(mask,'evenodd')
+ const unit=Math.max(width,height)/500
+ pen.strokeStyle='#173550';pen.lineWidth=5*unit;pen.stroke(line)
+ pen.strokeStyle='#ffdf69';pen.lineWidth=2.5*unit;pen.stroke(line)
+ pen.fillStyle='#ffdf69'
+ for(const [x,y] of draft){pen.beginPath();pen.arc(x*width,y*height,3*unit,0,7);pen.fill()}
+}
+$('outline').onclick=()=>{
+ const scale=1200/Math.max(source.width,source.height)
+ trace.width=Math.max(1,Math.round(source.width*scale))
+ trace.height=Math.max(1,Math.round(source.height*scale))
+ draft=selection?.slice()||[]
+ $('selector').showModal();drawOutline()
+}
+function appendPoint(e){
+ const box=trace.getBoundingClientRect()
+ const clamp=v=>Math.min(1,Math.max(0,v))
+ const x=clamp((e.clientX-box.left)/box.width),y=clamp((e.clientY-box.top)/box.height)
+ const last=draft.at(-1)
+ if(last&&Math.hypot((last[0]-x)*box.width,(last[1]-y)*box.height)<2)return
+ draft.push([x,y]);drawOutline()
+}
+trace.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ if(selection&&draft[0]===selection[0])draft=[]
+ drawing=true;trace.setPointerCapture(e.pointerId);appendPoint(e)
+}
+trace.onpointermove=e=>{if(drawing&&e.isPrimary)appendPoint(e)}
+trace.onlostpointercapture=()=>drawing=false
+$('cancel').onclick=()=>$('selector').close()
+$('redo').onclick=()=>{draft=[];drawOutline()}
+function choose(points){
+ selection=points;zoom=1;mode=1;$('clear').checked=true
+ $('selector').close();convert()
+}
+$('auto').onclick=()=>choose(null)
+$('apply').onclick=()=>choose(draft.slice())
+let loadId=0
+async function load(file){
+ if(!file)return
+ const id=++loadId
+ try{
+  if(!/^image\/(jpeg|png|webp|heic|heif|avif|gif|bmp)$/i.test(file.type))throw Error()
+  const bitmap=new Image()
+  bitmap.src=URL.createObjectURL(file)
+  try{await bitmap.decode()}finally{URL.revokeObjectURL(bitmap.src)}
+  if(id!==loadId)return
+  selection=null;$('selector').close()
+  document.body.classList.remove('start')
+  $('clear').checked=true
+  $('materials').open=false
+  source.close?.();source=bitmap;zoom=1;mode=1;convert()
+  if(!items.length)$('materials').open=true
+  window.scrollTo(0,0)
+ }catch{alert('无法读取图片，请换一张 JPG、PNG 或 WebP 图片。')}
+}
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
+$('change').onclick=$('pick').onclick=()=>$('file').click()
+window.ondragover=e=>e.preventDefault()
+window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])}
+window.onpaste=e=>load(e.clipboardData.files[0])
+const touchSave=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
+if(touchSave)$('download').textContent='保存色号图纸'
+$('done').onclick=()=>$('preview').close()
+$('preview').onclose=()=>{
+ const url=$('png').href
+ $('savedImage').removeAttribute('src')
+ $('png').removeAttribute('href')
+ setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+function save(type){
+ const filename=`豆格-${type===2?'图纸':'成品'}-${w}x${h}.png`
+ const output=render(type,true)
+ output.toBlob(blob=>{
+  output.width=1
+  if(!blob)return alert('图片生成失败，请调小格数重试。')
+  if(touchSave){
+   if($('preview').open)return
+   $('png').download=filename
+   $('savedImage').src=$('png').href=URL.createObjectURL(blob)
+   $('preview').showModal()
+   return
+  }
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob);link.download=filename;document.body.append(link);link.click();link.remove()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ })
+}
+$('download').onclick=()=>save(2)
+$('save').onclick=()=>save(1)
+convert()
+</script></html>
