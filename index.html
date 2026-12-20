@@ -167,19 +167,25 @@ const debugStats=location.hash==='#debug'
 const campaign=new URLSearchParams(location.search).get('utm_source')
 const channel=['xhs','github'].includes(campaign)?campaign:'other'
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true
-const statsEnabled=!debugStats&&location.origin==='https://henrymeihao.github.io'
- &&['/douge/','/douge/index.html'].includes(location.pathname)&&window===window.top
- &&navigator.doNotTrack!=='1'&&!navigator.globalPrivacyControl&&!navigator.webdriver
+function statsBlock(){
+ if(location.origin!=='https://henrymeihao.github.io'||!['/douge/','/douge/index.html'].includes(location.pathname))return '非正式站点'
+ if(window!==window.top||navigator.webdriver)return '嵌入或自动化环境'
+ if(navigator.doNotTrack==='1'||navigator.globalPrivacyControl)return '浏览器隐私设置'
+ if(!navigator.onLine)return '离线'
+ try{if(localStorage.getItem('skipgc')==='t')return '本机已关闭 GoatCounter 统计'}
+ catch{return '浏览器无法读取统计偏好'}
+ return ''
+}
 let debugLog
 if(debugStats){
  const panel=document.createElement('details')
  panel.open=true
  panel.innerHTML='<summary>本次埋点调试 · 仅本页可见，不上报</summary><ol id="debugLog"></ol>'
+ panel.querySelector('summary').after('常规访问 · '+(statsBlock()||'允许向豆格独立站点上报'))
  document.body.append(panel)
  debugLog=$('debugLog')
 }
 function track(name,source){
- if(!statsEnabled&&!debugLog)return
  if(debugLog){
   const row=document.createElement('li')
   row.textContent=[name||'pageview',source,channel,standalone?'pwa':'web'].filter(Boolean).join(' · ')
@@ -187,9 +193,8 @@ function track(name,source){
   if(debugLog.childElementCount>60)debugLog.lastElementChild.remove()
   return
  }
- if(!navigator.onLine)return
+ if(statsBlock())return
  try{
-  if(localStorage.getItem('skipgc')==='t')return
   const query=new URLSearchParams({p:'/douge/',t:'豆格',rnd:Math.random().toString(36).slice(2,9)})
   if(name){
    const event=[name,source==='none'?'':source,channel,standalone?'pwa':'web'].filter(Boolean).join('/')
