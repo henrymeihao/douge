@@ -67,12 +67,17 @@ h1 em{font-style:normal;color:var(--ink);display:inline-block;background:#ffdf69
 p{color:#eef8ff;font-size:15px;line-height:1.85;margin:19px 0}
 #intro small{display:block;text-align:center;color:#e3f2ff}
 #try{display:block;margin:14px auto 0;font-size:13px;color:white}
-#clear{width:17px;height:17px;margin:0}
+#clear,#rim{width:17px;height:17px;margin:0}
+#rimRow{justify-content:start;font-size:13px;margin:8px 0}
 #clearRow{justify-content:start;font-size:13px}
 #subject{margin:15px 0 19px}
 #subject button{color:var(--blue);padding:5px 0;border:none;font-size:13px}
 #status{display:block;margin-top:3px}
 #clearRow{margin:5px 0}
+#aiRow{display:flex;align-items:center;gap:10px}
+#aiRow[hidden]{display:none}
+#aiRow small{flex:1}
+#aiRow button{white-space:nowrap}
 dialog{border:2px solid var(--ink);border-radius:18px;color:inherit;width:min(94vw,600px);padding:18px}
 dialog::backdrop{background:#11253ac0}
 #savedImage{display:block;max-width:100%;max-height:62svh;margin:14px auto;-webkit-touch-callout:default}
@@ -133,7 +138,9 @@ button:disabled{opacity:.5;cursor:default}
 <label><span class="row">最多用色 <output id="limitText"></output></span><input type="range" min="2" max="48" value="16" id="limit"></label>
 <div id="subject">
 <div class="row"><b>只拼主体</b><button id="outline">手动圈选</button></div>
+<div id="aiRow" hidden><small id="aiText" role="status"></small><button id="aiAction"></button></div>
 <label class="row" id="clearRow"><input type="checkbox" id="clear" checked>去掉底色 <small id="cleared"></small></label>
+<label class="row" id="rimRow"><input type="checkbox" id="rim">补一圈深色豆 <small id="rimCount"></small></label>
 <small id="status" role="status"></small>
 </div>
 <button id="download">↓　下载色号图纸</button>
@@ -356,26 +363,117 @@ function trimSelection(pixels){
  return Array.from({length:w*h},(_,i)=>pixels[(top+Math.floor(i/w))*stride+left+i%w])
 }
 let selection=null,draft=[],drawing=false,crop
+let mask=null,enabled=false,job=null,aiMessage='',opaque=false,simple=false
+function aiUI(){
+ const active=mask&&enabled&&!selection
+ $('aiRow').hidden=!currentFile||!!selection||!opaque||location.protocol==='file:'
+ $('aiText').textContent=job?'本机识别中，首次约 16 MB':active?'AI 已提取主体':aiMessage||(simple?'底色可直接去除':'保留原背景')
+ $('aiAction').textContent=job?'取消':active?'恢复背景':mask?'只拼主体':'AI 抠图'
+ $('zoomHint').textContent=job?'正在识别主体…':view.classList.contains('closeup')?'拖动查看 · 点图还原':'点图放大'
+}
+function stopAI(){
+ if(job){clearTimeout(job.timer);job.worker.terminate();job=null}
+}
+function detect(){
+ stopAI()
+ const failed=msg=>{stopAI();aiMessage=msg;aiUI()}
+ try{
+  const ctx=make(320,320)
+  ctx.drawImage(source,0,0,320,320)
+  const data=ctx.getImageData(0,0,320,320).data
+  const worker=new Worker('./subject.js')
+  job={worker,timer:setTimeout(()=>failed('加载超时，可手动圈选'),60000)}
+  aiUI()
+  $('status').textContent=''
+  worker.onerror=()=>{if(job?.worker===worker)failed('加载失败，可手动圈选')}
+  worker.onmessage=({data})=>{
+   if(job?.worker!==worker)return
+   if(!data||data.length!==102400)return failed('AI 暂不可用，可手动圈选')
+   const area=data.reduce((sum,x)=>sum+(x>0),0)/data.length
+   if(area<.01||area>.97)return failed('主体不明显，可手动圈选')
+   stopAI()
+   mask=data;enabled=true;aiMessage=''
+   convert()
+  }
+  worker.postMessage(data,[data.buffer])
+ }catch{failed('AI 暂不可用，可手动圈选')}
+}
+$('aiAction').onclick=()=>{
+ if(job){stopAI();aiUI();return}
+ if(!mask)return detect()
+ enabled=!enabled
+ if(!enabled)$('clear').checked=false
+ convert()
+}
+function cutout(){
+ const layer=make(320,320),image=layer.createImageData(320,320)
+ let l=320,t=320,r=0,b=0
+ for(let i=0;i<mask.length;i++)if(mask[i]){
+  const x=i%320,y=Math.floor(i/320)
+  l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+  image.data[i*4+3]=255
+ }
+ layer.putImageData(image,0,0)
+ const ratio=Math.min(1,1280/Math.max(source.width,source.height))
+ const full=make(Math.max(1,Math.round(source.width*ratio)),Math.max(1,Math.round(source.height*ratio)))
+ const {width,height}=full.canvas
+ full.drawImage(source,0,0,width,height)
+ full.globalCompositeOperation='destination-in'
+ full.drawImage(layer.canvas,0,0,width,height)
+ const box=[l/320,t/320,(r-l+1)/320,(b-t+1)/320]
+ return {canvas:full.canvas,box}
+}
+let cut=null
 function path(points,width,height){
  const shape=new Path2D()
  for(const [x,y] of points)shape.lineTo(x*width,y*height)
  shape.closePath()
  return shape
 }
+function addRim(pixels){
+ const width=w+2,height=h+2
+ const result=Array(width*height).fill(null)
+ for(let i=0;i<pixels.length;i++)result[(Math.floor(i/w)+1)*width+i%w+1]=pixels[i]
+ const outside=new Set([0])
+ for(const i of outside){
+  for(const j of [i-width,i+width,i-1,i+1]){
+   if(j>=0&&j<result.length&&Math.abs(j%width-i%width)<=1&&!result[j])outside.add(j)
+  }
+ }
+ const edge=palette.find(c=>c.code==='H6').lab
+ let added=0
+ for(const i of outside){
+  if([-width-1,-width,1-width,-1,1,width-1,width,width+1].some(offset=>{
+   const j=i+offset
+   return Math.abs(i%width-j%width)<=1&&!outside.has(j)&&result[j]
+  })){
+   result[i]=edge;added++
+  }
+ }
+ w=width;h=height;crop.x--;crop.y--
+ $('rimCount').textContent=`H6 ×${added}`
+ return result
+}
 function convert(){
  fitView()
- const n=+$('size').value,max=+$('limit').value,scale=n/Math.max(source.width,source.height)
- w=Math.max(1,Math.round(source.width*scale));h=Math.max(1,Math.round(source.height*scale))
- crop={x:0,y:0,cols:w,rows:h}
+ const active=mask&&enabled&&!selection
+ if(active&&!cut)cut=cutout()
+ const [sx,sy,sw,sh]=active?cut.box:[0,0,1,1]
+ const input=active?cut.canvas:source
+ const n=+$('size').value,max=+$('limit').value,scale=n/Math.max(source.width*sw,source.height*sh)
+ w=Math.max(1,Math.round(source.width*sw*scale));h=Math.max(1,Math.round(source.height*sh*scale))
+ crop={x:0,y:0,cols:w,rows:h,sx,sy,sw,sh}
  $('sizeText').value=n+' 格';$('limitText').value=max+' 色'
  const ctx=make(w,h)
  ctx.imageSmoothingQuality='high'
  ctx.imageSmoothingEnabled=source!==sample.canvas
- ctx.drawImage(source,0,0,w,h)
+ ctx.drawImage(input,sx*input.width,sy*input.height,sw*input.width,sh*input.height,0,0,w,h)
  const data=ctx.getImageData(0,0,w,h).data
  let pixels=Array.from({length:w*h},(_,i)=>data[i*4+3]<128?null:lab(data.subarray(4*i,4*i+3)))
  const transparent=pixels.includes(null)
- const empty=selection||transparent?[]:background(pixels)
+ const empty=selection||transparent||active?[]:background(pixels)
+ if(!selection&&!active){opaque=!transparent;simple=!!empty.length}
+ aiUI()
  $('clearRow').hidden=!empty.length
  $('cleared').textContent=$('clear').checked?`已留空 ${empty.length} 格`:'保留原背景'
  if($('clear').checked)for(const i of empty)pixels[i]=null
@@ -384,10 +482,14 @@ function convert(){
   for(let i=0;i<pixels.length;i++)if(!ctx.isPointInPath(shape,i%w+.5,Math.floor(i/w)+.5))pixels[i]=null
  }
  const groups=keepMain(pixels)
- if(selection&&groups)pixels=trimSelection(pixels)
+ if(active&&!groups){enabled=false;aiMessage='当前格数下主体太小';return convert()}
+ if((selection||active)&&groups)pixels=trimSelection(pixels)
+ $('rimCount').textContent=''
+ const rim=$('rim').checked&&groups
+ if(rim)pixels=addRim(pixels)
  const notes=[]
  if(selection)notes.push('已按圈选范围保留主体')
- else if(!transparent&&!empty.length)notes.push('底色不明显，可手动圈选主体')
+ else if(!active&&!transparent&&!empty.length&&!job)notes.push('底色不明显，可手动圈选主体')
  if(groups>1)notes.push(`已去除 ${groups-1} 块分离部分`)
  if(thinBond(pixels))notes.push('有单颗宽的连接，可能易断')
  $('status').textContent=groups?(notes.join(' · ')||'图案已连成一片'):'没有可拼的格子，请重新圈选或换图'
@@ -395,7 +497,7 @@ function convert(){
  cells=pixels.map(p=>p&&nearest(p,palette))
  items=count(cells)
  if(items.length>max){
-  const chosen=[items[0][0]]
+  const chosen=[rim?palette.find(c=>c.code==='H6'):items[0][0]]
   while(chosen.length<max){
    let score=-1,next
    for(const [c,num] of items){
@@ -434,9 +536,9 @@ function render(type,exporting=false){
  const height=h*step+top+pad+(chart&&exporting?110+48*Math.ceil(items.length/cols):0)
  const g=make(width,height)
  if(type===0){
-  const dx=source.width/crop.cols,dy=source.height/crop.rows
+  const dx=source.width*crop.sw/crop.cols,dy=source.height*crop.sh/crop.rows
   g.imageSmoothingEnabled=source!==sample.canvas&&Math.max(dx,dy)>1
-  g.drawImage(source,crop.x*dx,crop.y*dy,w*dx,h*dy,pad,pad,w*step,h*step)
+  g.drawImage(source,crop.sx*source.width+crop.x*dx,crop.sy*source.height+crop.y*dy,w*dx,h*dy,pad,pad,w*step,h*step)
   return g.canvas
  }
  if(chart||exporting){g.fillStyle='#fff';g.fillRect(0,0,width,height)}
@@ -633,7 +735,7 @@ Array.from($('tabs').children).forEach((b,i)=>b.onclick=()=>{
  if(i===0){focusCode='';for(const btn of $('list').children)btn.classList.remove('active')}
  show()
 })
-$('size').oninput=$('limit').oninput=$('clear').onchange=()=>{if(!mode)mode=1;convert()}
+$('size').oninput=$('limit').oninput=$('clear').onchange=$('rim').onchange=()=>{if(!mode)mode=1;convert()}
 $('try').onclick=()=>{++loadId;startEditing();saveDraft();track('sample_try','sample')}
 const trace=$('trace'),pen=trace.getContext('2d')
 function drawOutline(){
@@ -654,6 +756,7 @@ function drawOutline(){
  for(const [x,y] of draft){pen.beginPath();pen.arc(x*width,y*height,3*unit,0,7);pen.fill()}
 }
 $('outline').onclick=()=>{
+ stopAI();aiUI()
  const scale=1200/Math.max(source.width,source.height)
  trace.width=Math.max(1,Math.round(source.width*scale))
  trace.height=Math.max(1,Math.round(source.height*scale))
@@ -702,7 +805,7 @@ function transaction(db,action){
 async function saveDraft(){
  if(restoring)return
  const sequence=++revision
- const state={file:currentFile,size:$('size').value,limit:$('limit').value,clear:$('clear').checked,selection,mode,focusCode}
+ const state={file:currentFile,size:$('size').value,limit:$('limit').value,clear:$('clear').checked,selection,mode,focusCode,mask,enabled,rim:$('rim').checked}
  $('storage').textContent='正在保存…'
  try{
   const db=await database
@@ -732,6 +835,8 @@ async function restore(){
   if(loadId)return
   restoring=true
   currentFile=state.file;source=bitmap;mode=state.mode;selection=state.selection
+  mask=state.mask||null;enabled=!!state.enabled;opaque=!!mask
+  $('rim').checked=!!state.rim
   imageSource=state.file?'restored_upload':'restored_sample'
   $('size').value=state.size;$('limit').value=state.limit;$('clear').checked=state.clear
   startEditing();convert()
@@ -748,7 +853,7 @@ async function restore(){
 }
 $('forget').onclick=async()=>{
  if(!confirm('清除本机保存的这张图和调整记录？已下载的图片不受影响。'))return
- ++loadId
+ ++loadId;stopAI()
  const sequence=++revision
  try{
   const db=await database
@@ -764,10 +869,12 @@ async function load(file){
   if(!/^image\/(jpeg|png|webp|heic|heif|avif|gif|bmp)$/i.test(file.type))throw Error()
   const bitmap=await decodeImage(file)
   if(id!==loadId)return
+  stopAI();mask=cut=null;enabled=false;aiMessage='';$('rim').checked=false
   selection=null;$('selector').close()
   startEditing()
   $('clear').checked=true
   currentFile=file;source=bitmap;mode=1;convert()
+  if(opaque&&!simple&&Math.max(bitmap.width,bitmap.height)>=160&&location.protocol!=='file:')detect()
   imageSource='upload';used.clear()
   track(items.length?'pattern_ready':'pattern_empty',imageSource)
   window.scrollTo(0,0)
