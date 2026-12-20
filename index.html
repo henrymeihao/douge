@@ -18,7 +18,6 @@ nav{padding:15px 18px;border-bottom:1px solid var(--line)}
 #view{position:absolute;inset:0;overflow:auto;display:flex;padding:18px}
 canvas{margin:auto;flex:none;display:block}
 article>.row{padding:13px 18px;border-top:1px solid var(--line);font-size:13px}
-.zoom button{padding:4px 10px;font-size:16px}#reset{border:none;font-size:13px;padding:4px}
 label{display:block;margin:20px 0;font-weight:550}
 output{font:600 14px system-ui;color:var(--blue)}
 input{width:100%;accent-color:var(--blue);margin:13px 0 0;height:6px;cursor:pointer}
@@ -29,7 +28,7 @@ i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001;flex
 #download,#pick{background:#ffdf69;color:var(--ink);border:2px solid var(--ink);box-shadow:3px 4px var(--ink);width:100%;padding:14px;font-size:17px;font-weight:750;border-radius:13px}
 #download:active,#pick:active{transform:translate(2px,2px);box-shadow:1px 2px var(--ink)}
 footer{padding:25px 0;flex-wrap:wrap}svg{vertical-align:middle}
-@media(max-width:800px){main{grid-template-columns:1fr;gap:12px}header{height:65px}#stage{min-height:clamp(265px,80vw,440px)}aside{padding:16px}nav,article>.row{padding:10px}.seg button{padding:6px 10px}header small{font-size:11px}.zoom{gap:2px}article>.row{font-size:12px}#pick{padding:10px}strong{font-size:19px}}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:12px}header{height:65px}#stage{min-height:clamp(265px,80vw,440px)}aside{padding:16px}nav,article>.row{padding:10px}.seg button{padding:6px 10px}header small{font-size:11px}article>.row{font-size:12px}#pick{padding:10px}strong{font-size:19px}}
 @media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}nav>button{padding:7px 10px}.seg button{padding:7px 8px}}
 header{height:88px}
 aside{align-self:stretch;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;padding:26px}
@@ -93,7 +92,7 @@ summary small{float:right}
 <article>
 <nav><div class="seg" id="tabs"><button>原图</button><button class="on">拼豆效果</button><button>色号图纸</button></div><button id="change">换图</button></nav>
 <div id="stage"><div id="view"><canvas id="art"></canvas></div></div>
-<div class="row"><span id="summary"></span><div class="row zoom"><button id="minus" aria-label="缩小">−</button><button id="reset" title="适应画布">100%</button><button id="plus" aria-label="放大">＋</button></div></div>
+<div class="row"><span id="summary"></span></div>
 </article>
 <aside>
 <input type="file" hidden id="file" accept="image/*">
@@ -420,7 +419,6 @@ function fit(){
  const v=$('view'),a=$('art'),ratio=Math.min((v.clientWidth-36)/a.width,(v.clientHeight-36)/a.height)*zoom
  const factor=document.body.classList.contains('start')?.86:1
  a.style.width=a.width*ratio*factor+'px';a.style.height=a.height*ratio*factor+'px'
- $('reset').textContent=Math.round(zoom*100)+'%'
 }
 function show(){
  const a=$('art'),img=render(mode)
@@ -442,9 +440,6 @@ function magnify(value){
  v.scrollLeft=(v.scrollLeft+v.clientWidth/2)*ratio-v.clientWidth/2
  v.scrollTop=(v.scrollTop+v.clientHeight/2)*ratio-v.clientHeight/2
 }
-$('plus').onclick=()=>magnify(Math.min(12,zoom*1.5))
-$('minus').onclick=()=>magnify(Math.max(1,zoom/1.5))
-$('reset').onclick=()=>magnify(1)
 new ResizeObserver(fit).observe($('stage'))
 $('size').oninput=$('limit').oninput=$('clear').onchange=()=>{if(!mode)mode=1;convert()}
 $('try').onclick=()=>{document.body.classList.remove('start');fit()}
