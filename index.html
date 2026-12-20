@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e4f3ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="豆格">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png">
 <title>豆格 · 拼豆图纸生成器</title>
 <style>
 *{box-sizing:border-box}
@@ -19,7 +26,11 @@ nav{padding:15px 18px;border-bottom:1px solid var(--line)}
 #art{width:100%;height:100%;object-fit:contain}
 body:not(.start) #art{cursor:zoom-in}
 body:not(.start) #view.closeup #art{cursor:zoom-out}
-#view.closeup{overscroll-behavior:contain}
+#view.closeup{overscroll-behavior:contain;touch-action:none;scrollbar-width:none;overflow-anchor:none}
+body:not(.start) #view:not(.closeup){touch-action:pan-y}
+#axes{position:absolute;inset:0;pointer-events:none}
+#axes[hidden]{display:none}
+@media(display-mode:standalone){body{padding-bottom:max(16px,env(safe-area-inset-bottom))}}
 #zoomHint{color:var(--blue);white-space:nowrap}
 #forget{background:none;border:0;padding:4px;color:inherit;font-size:12px;text-decoration:underline}
 .start #art{width:86%;height:86%}
@@ -101,7 +112,7 @@ button:disabled{opacity:.5;cursor:default}
 <main>
 <article>
 <nav><div class="seg" id="tabs"><button>原图</button><button class="on">拼豆效果</button><button>色号图纸</button></div><button id="change">换图</button></nav>
-<div id="stage"><div id="view"><canvas id="art"></canvas></div></div>
+<div id="stage"><div id="view"><canvas id="art"></canvas></div><canvas id="axes" aria-hidden="true" hidden></canvas></div>
 <div class="row"><span id="summary"></span><small id="zoomHint">点图放大</small></div>
 <section id="materials">
 <div class="row"><b>配豆清单 <small>MARD</small></b><small id="hint"></small></div>
@@ -365,10 +376,10 @@ function convert(){
  for(const id of ['download','save'])$(id).disabled=!items.length
  show()
 }
-const gridStep=38
+const gridStep=38,gridPad=46
 function render(type,exporting=false){
  const chart=type===2,plainBeads=!chart&&exporting
- const step=plainBeads?30:gridStep,pad=plainBeads?0:46
+ const step=plainBeads?30:gridStep,pad=plainBeads?0:gridPad
  const width=Math.max(w*step+2*pad,exporting&&chart?760:1)
  const cols=Math.floor((width-60)/155)
  const top=chart&&exporting?110:pad
@@ -436,14 +447,47 @@ function show(){
  const brush=a.getContext('2d')
  brush.clearRect(0,0,a.width,a.height)
  brush.drawImage(img,0,0)
+ drawAxes()
  Array.from($('tabs').children).forEach((btn,i)=>btn.classList.toggle('on',i===mode))
  $('hint').textContent=!items.length?'没有可见色块，请换图':focusCode?`正在查看 ${focusCode}，再点取消`:'点色号高亮位置'
  if(!document.body.classList.contains('start'))saveDraft()
 }
-const view=$('view'),art=$('art')
+const view=$('view'),art=$('art'),axes=$('axes')
+function drawAxes(){
+ axes.hidden=mode!==2||!view.classList.contains('closeup')
+ if(axes.hidden)return
+ const box=view.getBoundingClientRect(),r=art.getBoundingClientRect()
+ const W=view.clientWidth,H=view.clientHeight,d=Math.min(devicePixelRatio,3)
+ if(axes.width!==Math.round(W*d)||axes.height!==Math.round(H*d)){
+  axes.width=Math.round(W*d);axes.height=Math.round(H*d)
+  axes.style.width=W+'px';axes.style.height=H+'px'
+ }
+ const g=axes.getContext('2d')
+ g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H)
+ const scale=r.width/art.width,cell=gridStep*scale
+ const x=r.left-box.left+gridPad*scale,y=r.top-box.top+gridPad*scale
+ const left=Math.max(27,x),top=Math.max(23,y)
+ g.fillStyle='#edf5fc';g.fillRect(0,0,W,top);g.fillRect(0,top,left,H-top)
+ g.fillStyle='#b8cedf';g.fillRect(left-1,top,1,H);g.fillRect(left,top-1,W,1)
+ g.textAlign='center';g.textBaseline='middle';g.font='600 11px system-ui'
+ for(const row of [false,true]){
+  const start=row?y:x,limit=row?H:W,edge=row?top:left
+  const stride=cell>=21?1:cell>=5?5:10
+  for(let i=0;i<(row?h:w);i++){
+   const p=start+(i+.5)*cell
+   if(p<edge+6||p>limit-6||(i!==0&&(i+1)%stride))continue
+   g.fillStyle=(i+1)%5?'#435e76':'#0066ad'
+   g.fillText(i+1,row?left-14:p,row?p:top-12,23)
+  }
+ }
+}
+view.addEventListener('scroll',drawAxes)
+new ResizeObserver(drawAxes).observe(view)
 function fitView(){
  view.classList.remove('closeup')
+ view.style.padding=''
  art.style.width=art.style.height=''
+ drawAxes()
  $('zoomHint').textContent='点图放大'
  art.setAttribute('aria-label','放大预览')
 }
@@ -454,17 +498,59 @@ function toggleZoom(x,y){
  const scale=Math.max(fit*2,28/gridStep)
  const u=Math.max(0,Math.min(1,.5+(x-rect.left-rect.width/2)/(art.width*fit)))
  const v=Math.max(0,Math.min(1,.5+(y-rect.top-rect.height/2)/(art.height*fit)))
+ setZoom(scale,u,v,view.clientWidth/2,view.clientHeight/2)
+}
+function setZoom(scale,u,v,x,y){
+ const inset=Math.max(8,Math.ceil(27-gridPad*scale))
+ view.style.padding=inset+'px'
  art.style.width=art.width*scale+'px'
  art.style.height=art.height*scale+'px'
  view.classList.add('closeup')
- view.scrollLeft=8+u*art.clientWidth-view.clientWidth/2
- view.scrollTop=8+v*art.clientHeight-view.clientHeight/2
- $('zoomHint').textContent='拖动查看 · 点图还原'
+ view.scrollLeft=inset+u*art.clientWidth-x
+ view.scrollTop=inset+v*art.clientHeight-y
+ drawAxes()
+ $('zoomHint').textContent=navigator.maxTouchPoints?'双指缩放 · 点图还原':'拖动查看 · 点图还原'
  art.setAttribute('aria-label','还原全图')
 }
 let drag=null,moved=false
+let pinch=null,pan=null
+function fingers([a,b]){
+ return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
+}
+function touchChange(e){
+ if(document.body.classList.contains('start'))return
+ pinch=pan=null
+ const [a,b]=e.touches
+ if(!a)return
+ if(!b){
+  pan={x:a.clientX,y:a.clientY,left:view.scrollLeft,top:view.scrollTop}
+  return
+ }
+ if(e.cancelable)e.preventDefault()
+ moved=true
+ const f=fingers(e.touches),r=art.getBoundingClientRect()
+ const scale=Math.min(r.width/art.width,r.height/art.height)
+ pinch={scale,d:f.d,u:.5+(f.x-r.left-r.width/2)/(scale*art.width),v:.5+(f.y-r.top-r.height/2)/(scale*art.height)}
+}
+for(const type of ['touchstart','touchend','touchcancel'])view.addEventListener(type,touchChange,{passive:false})
+view.addEventListener('touchmove',e=>{
+ if(pinch&&e.touches.length>=2){
+  if(e.cancelable)e.preventDefault()
+  const f=fingers(e.touches),box=view.getBoundingClientRect()
+  const fit=Math.min((view.clientWidth-16)/art.width,(view.clientHeight-16)/art.height)
+  const scale=Math.min(Math.max(fit*3,70/gridStep),pinch.scale*f.d/pinch.d)
+  if(scale<=fit)return fitView()
+  setZoom(scale,pinch.u,pinch.v,f.x-box.left,f.y-box.top)
+ }else if(pan&&view.classList.contains('closeup')){
+  const t=e.touches[0],dx=t.clientX-pan.x,dy=t.clientY-pan.y
+  if(Math.hypot(dx,dy)>4)moved=true
+  if(!moved)return
+  if(e.cancelable)e.preventDefault()
+  view.scrollLeft=pan.left-dx;view.scrollTop=pan.top-dy
+ }
+},{passive:false})
 art.onpointerdown=e=>{
- moved=false
+ if(e.isPrimary)moved=false
  if(e.pointerType!=='mouse'||!view.classList.contains('closeup'))return
  drag={x:e.clientX,y:e.clientY,left:view.scrollLeft,top:view.scrollTop}
  art.setPointerCapture(e.pointerId)
@@ -667,6 +753,9 @@ $('download').onclick=()=>save(2)
 $('save').onclick=()=>save(1)
 convert()
 restore()
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window===window.top){
+ navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('离线缓存未启用',err))
+}
 </script></html>
 <!--
 Douge original code only. MakeBead MARD 221 data remains under CC BY 4.0.
