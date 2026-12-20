@@ -28,7 +28,7 @@ article>.row{padding:13px 18px;border-top:1px solid var(--line);font-size:13px}
 label{display:block;margin:20px 0;font-weight:550}
 output{font:600 14px system-ui;color:var(--blue)}
 input{width:100%;accent-color:var(--blue);margin:13px 0 0;height:6px;cursor:pointer}
-#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:6px;margin-top:8px;max-height:146px;overflow:auto;overscroll-behavior:contain}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:6px;margin-top:8px}
 #list button{display:flex;gap:4px;align-items:center;padding:6px 4px;font-size:12px;justify-content:center;border-radius:8px}
 i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001;flex:none}
 #list .active{border-color:var(--blue);background:#e4f3ff;box-shadow:inset 0 0 0 1px var(--blue)}
@@ -80,7 +80,6 @@ button:disabled{opacity:.5;cursor:default}
  main{box-shadow:4px 5px var(--ink);border-radius:18px;gap:0}
  #stage{min-height:clamp(235px,35svh,420px)}
  #materials{padding:0 10px 12px}
- #list{max-height:clamp(108px,19svh,148px)}
  #hint{font-size:11px}
  #editor>label:first-child{margin-top:0}
  .start main,main{grid-template-columns:minmax(0,1fr)}
@@ -294,10 +293,11 @@ function trimSelection(pixels){
   top=Math.min(top,y);bottom=Math.max(bottom,y)
  })
  const stride=w
+ crop.x=left;crop.y=top
  w=right-left+1;h=bottom-top+1
  return Array.from({length:w*h},(_,i)=>pixels[(top+Math.floor(i/w))*stride+left+i%w])
 }
-let selection=null,draft=[],drawing=false
+let selection=null,draft=[],drawing=false,crop
 function path(points,width,height){
  const shape=new Path2D()
  for(const [x,y] of points)shape.lineTo(x*width,y*height)
@@ -308,6 +308,7 @@ function convert(){
  fitView()
  const n=+$('size').value,max=+$('limit').value,scale=n/Math.max(source.width,source.height)
  w=Math.max(1,Math.round(source.width*scale));h=Math.max(1,Math.round(source.height*scale))
+ crop={x:0,y:0,cols:w,rows:h}
  $('sizeText').value=n+' 格';$('limitText').value=max+' 色'
  const ctx=make(w,h)
  ctx.imageSmoothingQuality='high'
@@ -364,20 +365,21 @@ function convert(){
  for(const id of ['download','save'])$(id).disabled=!items.length
  show()
 }
+const gridStep=38
 function render(type,exporting=false){
- if(type===0){
-  const scale=1600/Math.max(source.width,source.height)
-  const original=make(Math.max(1,Math.round(source.width*scale)),Math.max(1,Math.round(source.height*scale)))
-  original.imageSmoothingEnabled=source!==sample.canvas
-  original.drawImage(source,0,0,original.canvas.width,original.canvas.height)
-  return original.canvas
- }
- const chart=type===2,step=chart?38:30,pad=chart?46:0
+ const chart=type===2,plainBeads=!chart&&exporting
+ const step=plainBeads?30:gridStep,pad=plainBeads?0:46
  const width=Math.max(w*step+2*pad,exporting&&chart?760:1)
  const cols=Math.floor((width-60)/155)
  const top=chart&&exporting?110:pad
  const height=h*step+top+pad+(chart&&exporting?110+48*Math.ceil(items.length/cols):0)
  const g=make(width,height)
+ if(type===0){
+  const dx=source.width/crop.cols,dy=source.height/crop.rows
+  g.imageSmoothingEnabled=source!==sample.canvas&&Math.max(dx,dy)>1
+  g.drawImage(source,crop.x*dx,crop.y*dy,w*dx,h*dy,pad,pad,w*step,h*step)
+  return g.canvas
+ }
  if(chart||exporting){g.fillStyle='#fff';g.fillRect(0,0,width,height)}
  g.textAlign='center';g.textBaseline='middle'
  const left=(width-w*step)/2
@@ -393,10 +395,12 @@ function render(type,exporting=false){
    g.fillStyle=c.hex;g.fillRect(x-19,y-19,38,38)
    g.fillStyle=c.lab[0]>.64?'#211f1e':'white';g.font='bold 15px Arial';g.fillText(c.code,x,y+1)
   }else{
-   function dot(dy,r,color){g.beginPath();g.arc(x,y+dy,r,0,Math.PI*2);g.fillStyle=color;g.fill()}
+   g.save();g.translate(x,y);g.scale(step/30,step/30)
+   function dot(dy,r,color){g.beginPath();g.arc(0,dy,r,0,Math.PI*2);g.fillStyle=color;g.fill()}
    dot(1,14.8,c.hex);dot(1,14.8,'#30140044');dot(-.7,14.3,c.hex)
    dot(0,5.6,'#33190060');dot(1,4.2,'#fffdf6')
-   g.beginPath();g.arc(x,y,12,3.7,5.2);g.strokeStyle='#ffffff70';g.lineWidth=1.6;g.stroke()
+   g.beginPath();g.arc(0,0,12,3.7,5.2);g.strokeStyle='#ffffff70';g.lineWidth=1.6;g.stroke()
+   g.restore()
   }
  }
  g.globalAlpha=1
@@ -428,7 +432,10 @@ function render(type,exporting=false){
 }
 function show(){
  const a=$('art'),img=render(mode)
- a.width=img.width;a.height=img.height;a.getContext('2d').drawImage(img,0,0)
+ if(a.width!==img.width||a.height!==img.height){a.width=img.width;a.height=img.height}
+ const brush=a.getContext('2d')
+ brush.clearRect(0,0,a.width,a.height)
+ brush.drawImage(img,0,0)
  Array.from($('tabs').children).forEach((btn,i)=>btn.classList.toggle('on',i===mode))
  $('hint').textContent=!items.length?'没有可见色块，请换图':focusCode?`正在查看 ${focusCode}，再点取消`:'点色号高亮位置'
  if(!document.body.classList.contains('start'))saveDraft()
@@ -444,7 +451,7 @@ function toggleZoom(x,y){
  if(view.classList.contains('closeup'))return fitView()
  const rect=art.getBoundingClientRect()
  const fit=Math.min(rect.width/art.width,rect.height/art.height)
- const scale=Math.max(fit*2,mode===2?28/38:0)
+ const scale=Math.max(fit*2,28/gridStep)
  const u=Math.max(0,Math.min(1,.5+(x-rect.left-rect.width/2)/(art.width*fit)))
  const v=Math.max(0,Math.min(1,.5+(y-rect.top-rect.height/2)/(art.height*fit)))
  art.style.width=art.width*scale+'px'
@@ -486,7 +493,6 @@ function startEditing(){
  art.tabIndex=0;art.setAttribute('role','button')
 }
 Array.from($('tabs').children).forEach((b,i)=>b.onclick=()=>{
- fitView()
  mode=i
  if(i===0){focusCode='';for(const btn of $('list').children)btn.classList.remove('active')}
  show()
@@ -594,7 +600,7 @@ async function restore(){
   if(state.focusCode){
    const index=items.findIndex(([c])=>c.code===state.focusCode)
    const button=$('list').children[index]
-   if(button){button.click();$('list').scrollTop=button.offsetTop-$('list').firstChild.offsetTop}
+   if(button)button.click()
   }
   $('storage').textContent='已恢复本机草稿'
  }catch{
