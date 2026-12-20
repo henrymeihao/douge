@@ -12,6 +12,18 @@
 
 在色号图纸上点按放大，单指拖动、双指缩放，再点一下还原。放大后顶部和左侧会显示当前行列坐标。
 
+## 用量统计
+
+[调试埋点](https://henrymeihao.github.io/douge/?utm_source=xhs#debug) 时，页尾显示本次打开后的事件，刷新即清空。调试模式不发送数据。普通访问仅在配置 `umamiSiteId` 后向 Umami Cloud 发送统计，空值关闭上报。请只填公开 Website ID。
+
+按 `channel` 区分 `utm_source=xhs`、`utm_source=github` 和其他入口。`entry` 区分网页和独立窗口。`source` 区分示例、用户导入、恢复的示例和恢复的导入图片。
+
+- 从 `app_open` → `import_start` → `pattern_ready` → `export_chart_ready` 查看自有图片转化。最后一步筛选 `source=upload`，按会话查看，重复导出会产生多次事件。
+- `sample_try` 和 `draft_restore` 单独统计。查看色号图纸、放大、颜色高亮和手动圈选分别记录 `chart_view`、`zoom`、`color_focus`、`outline_apply`，每张图每项只记一次。
+- `pattern_empty`、`import_error` 和导出错误用于定位流失。`export_chart_*` 和 `export_beads_*` 区分图纸和效果图。`ready` 只表示 PNG 已生成，无法确认已保存至相册。
+
+统计仅在正式站点联网时发送。离线不补报，尊重 DNT 和 GPC。请求不携带图片、文件名、草稿、完整访问链接、来源页或自定义用户 ID。统计服务仍可接收网络请求的 IP 和浏览器信息。
+
 ## 许可
 
 豆格的原创代码和文档采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 源码可用许可。该许可允许商业使用，但不向 Anthropic 等第 2 条列明的主体授权。再分发时请保留许可声明并遵守第 2 条。
