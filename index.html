@@ -15,7 +15,9 @@ nav{padding:15px 18px;border-bottom:1px solid var(--line)}
 .seg{background:#edf4fa;border-radius:12px;padding:4px;gap:0}
 .seg button{background:none;border:none;padding:7px 15px;color:#50647a;font-size:13px}
 .seg .on{background:white;box-shadow:0 1px 4px #0002;color:var(--ink)}
-#view{position:absolute;inset:0;overflow:auto;display:flex;padding:18px}
+#view{position:absolute;inset:0;display:flex;padding:8px}
+#art{width:100%;height:100%;object-fit:contain}
+.start #art{width:86%;height:86%}
 canvas{margin:auto;flex:none;display:block}
 article>.row{padding:13px 18px;border-top:1px solid var(--line);font-size:13px}
 label{display:block;margin:20px 0;font-weight:550}
@@ -191,7 +193,7 @@ function nearest(p,set){
  for(const c of set){const t=dist(p,c.lab);if(t<d){d=t;best=c}}
  return best
 }
-let source=sample.canvas,w,h,cells,items,mode=1,focusCode='',zoom=1
+let source=sample.canvas,w,h,cells,items,mode=1,focusCode=''
 function count(arr){
  const map=new Map()
  for(const c of arr)if(c)map.set(c,(map.get(c)||0)+1)
@@ -415,34 +417,19 @@ function render(type,exporting=false){
  }
  return g.canvas
 }
-function fit(){
- const v=$('view'),a=$('art'),ratio=Math.min((v.clientWidth-36)/a.width,(v.clientHeight-36)/a.height)*zoom
- const factor=document.body.classList.contains('start')?.86:1
- a.style.width=a.width*ratio*factor+'px';a.style.height=a.height*ratio*factor+'px'
-}
 function show(){
  const a=$('art'),img=render(mode)
  a.width=img.width;a.height=img.height;a.getContext('2d').drawImage(img,0,0)
  Array.from($('tabs').children).forEach((btn,i)=>btn.classList.toggle('on',i===mode))
  $('hint').textContent=!items.length?'没有可见色块，请换图':focusCode?`正在查看 ${focusCode}，再点一次取消`:'点击色号，单独查看它的位置'
- fit()
 }
 Array.from($('tabs').children).forEach((b,i)=>b.onclick=()=>{
  mode=i
  if(i===0){focusCode='';for(const btn of $('list').children)btn.classList.remove('active')}
  show()
- if(i===2&&zoom===1)magnify(Math.max(1,Math.min(12,26*$('art').width/(38*$('art').clientWidth))))
- if(i!==2&&zoom!==1)magnify(1)
 })
-function magnify(value){
- const v=$('view'),ratio=value/zoom
- zoom=value;fit()
- v.scrollLeft=(v.scrollLeft+v.clientWidth/2)*ratio-v.clientWidth/2
- v.scrollTop=(v.scrollTop+v.clientHeight/2)*ratio-v.clientHeight/2
-}
-new ResizeObserver(fit).observe($('stage'))
 $('size').oninput=$('limit').oninput=$('clear').onchange=()=>{if(!mode)mode=1;convert()}
-$('try').onclick=()=>{document.body.classList.remove('start');fit()}
+$('try').onclick=()=>document.body.classList.remove('start')
 const trace=$('trace'),pen=trace.getContext('2d')
 function drawOutline(){
  const {width,height}=trace
@@ -486,7 +473,7 @@ trace.onlostpointercapture=()=>drawing=false
 $('cancel').onclick=()=>$('selector').close()
 $('redo').onclick=()=>{draft=[];drawOutline()}
 function choose(points){
- selection=points;zoom=1;mode=1;$('clear').checked=true
+ selection=points;mode=1;$('clear').checked=true
  $('selector').close();convert()
 }
 $('auto').onclick=()=>choose(null)
@@ -505,7 +492,7 @@ async function load(file){
   document.body.classList.remove('start')
   $('clear').checked=true
   $('materials').open=false
-  source.close?.();source=bitmap;zoom=1;mode=1;convert()
+  source.close?.();source=bitmap;mode=1;convert()
   if(!items.length)$('materials').open=true
   window.scrollTo(0,0)
  }catch{alert('无法读取图片，请换一张 JPG、PNG 或 WebP 图片。')}
