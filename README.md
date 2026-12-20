@@ -14,11 +14,11 @@
 
 ## 用量统计
 
-[调试埋点](https://henrymeihao.github.io/douge/?utm_source=xhs#debug) 时，页尾显示本次打开后的事件，刷新即清空。调试模式不发送数据。普通访问仅在配置 `umamiSiteId` 后向 Umami Cloud 发送统计，空值关闭上报。请只填公开 Website ID。
+[豆格独立统计看板](https://douge.goatcounter.com/) 使用独立的 GoatCounter 站点。筛选 `is:pageview` 查看访问量，`is:event` 查看操作。[调试埋点](https://henrymeihao.github.io/douge/?utm_source=xhs#debug) 时，页尾显示本次打开后的事件，刷新即清空。调试模式不发送数据。
 
-按 `channel` 区分 `utm_source=xhs`、`utm_source=github` 和其他入口。`entry` 区分网页和独立窗口。`source` 区分示例、用户导入、恢复的示例和恢复的导入图片。
+事件路径为 `操作/图片来源/渠道/打开方式`。打开页面时省略图片来源。渠道只识别 `utm_source=xhs` 和 `utm_source=github`，其余记为 `other`。`web` 和 `pwa` 区分网页和独立窗口。
 
-- 从 `app_open` → `import_start` → `pattern_ready` → `export_chart_ready` 查看自有图片转化。最后一步筛选 `source=upload`，按会话查看，重复导出会产生多次事件。
+- 从 `app_open` → `import_start` → `pattern_ready` → `export_chart_ready` 对比各步次数。如 `export_chart_ready/upload/xhs/web` 表示从小红书链接打开网页、导入自己的图片并成功生成图纸 PNG。重复导出会产生多次事件，次数比不能直接当作用户转化率。
 - `sample_try` 和 `draft_restore` 单独统计。查看色号图纸、放大、颜色高亮和手动圈选分别记录 `chart_view`、`zoom`、`color_focus`、`outline_apply`，每张图每项只记一次。
 - `pattern_empty`、`import_error` 和导出错误用于定位流失。`export_chart_*` 和 `export_beads_*` 区分图纸和效果图。`ready` 只表示 PNG 已生成，无法确认已保存至相册。
 
