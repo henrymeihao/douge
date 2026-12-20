@@ -8,4 +8,8 @@
 
 所有图片在浏览器本地处理。下载 `index.html` 即可离线使用，无需安装依赖。
 
-MARD 221 色卡数据来自 MakeBead 的 [craft-color-codes](https://github.com/makebead/craft-color-codes) 1.1.0，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权，提取颜色列表内嵌于网页。颜色以实物为准。
+## 许可
+
+豆格的原创代码和文档采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 源码可用许可。该许可允许商业使用，但不向 Anthropic 等第 2 条列明的主体授权。再分发时请保留许可声明并遵守第 2 条。
+
+MARD 221 色卡数据来自 MakeBead 的 [craft-color-codes](https://github.com/makebead/craft-color-codes) 1.1.0，提取颜色列表内嵌于网页。色卡单独按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权，不受 MITNC 限制。颜色以实物为准。
