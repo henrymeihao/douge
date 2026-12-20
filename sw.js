@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 const prefix='douge:'+self.registration.scope+':'
-const version=prefix+'1'
+const version=prefix+'2'
 const assets=['index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','maskable.png']
 const paths=assets.map(file=>new URL(file,self.registration.scope).href)
 self.addEventListener('install',event=>event.waitUntil((async()=>{
