@@ -204,7 +204,7 @@ function track(name,source){
   }
   if(channel!=='other')query.set('q','?utm_source='+channel)
   fetch(statsEndpoint+'?'+query,{method:'POST',mode:'no-cors',credentials:'omit',
-   referrerPolicy:'origin',redirect:'error',keepalive:true}).catch(()=>{})
+   referrerPolicy:'origin',keepalive:true}).catch(()=>{})
  }catch{}
 }
 let imageSource='sample'
