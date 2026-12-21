@@ -46,15 +46,21 @@ i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001;flex
 #download,#pick{background:#ffdf69;color:var(--ink);border:2px solid var(--ink);box-shadow:3px 4px var(--ink);width:100%;padding:14px;font-size:17px;font-weight:750;border-radius:13px}
 #download:active,#pick:active{transform:translate(2px,2px);box-shadow:1px 2px var(--ink)}
 footer{padding:25px 0;flex-wrap:wrap}svg{vertical-align:middle}
-#contact{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
-#likes{display:grid;justify-items:center;gap:5px;flex-basis:100%;margin-bottom:6px}
-#support{display:flex;align-items:center;gap:8px;min-height:46px;background:#fff;border:1px solid #aac6da;border-radius:24px;padding:0 18px;color:var(--ink);font-size:14px;font-weight:600}
+#likes{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,160px));justify-content:center;gap:10px;flex-basis:100%;margin-bottom:12px}
+#likes button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;background:#fff;border:1px solid #aac6da;border-radius:24px;padding:0 4px;color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
+#likes #showXhs:active{background:#eff7ff}
 #support::before{content:'♥';font-size:19px;color:#cb4260}
-#support:active{background:#fff1f5}
-#supportCount{border-left:1px solid var(--line);padding-left:10px;font-variant-numeric:tabular-nums}
-#likeStatus{color:#9e314d;min-height:18px}
+#likes #support:active{background:#fff1f5}
+#supportCount{font-variant-numeric:tabular-nums}
+#likeStatus{position:absolute;bottom:100%;width:100%;text-align:center;color:#9e314d;line-height:22px}
+#support{position:relative}
+#support b{position:absolute;bottom:85%;left:15%;color:#cb4260;pointer-events:none;animation:popLike .65s ease-out forwards}
+@keyframes popLike{to{transform:translateY(-20px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#support b{animation:none}}
 #xhsCard p{margin:6px 0 0;color:#50647a;font-size:13px}
-#contact>*{display:inline-flex;align-items:center;min-height:44px;color:var(--blue);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0}
+#contact{display:flex;gap:10px;margin-top:16px}
+#contact a{flex:1}
+#contact a:last-child{background:#fff}
 #xhsCard{width:min(90vw,292px);text-align:center}
 #xhsCard img{display:block;width:min(225px,100%);margin:4px auto;image-rendering:pixelated;-webkit-touch-callout:default}
 #xhsCard a{display:block;padding:12px;background:#ffdf69;border:1px solid var(--ink);border-radius:12px;color:var(--ink);font-size:14px;font-weight:600;text-decoration:none}
@@ -123,9 +129,8 @@ button:disabled{opacity:.5;cursor:default}
  label{margin:0 0 18px}
  footer{font-size:11px;display:grid;grid-template-columns:1fr auto;gap:0 8px}
  footer span{grid-column:1}
- #likes{grid-column:1/-1;grid-row:1;margin-bottom:0}
- #contact{grid-column:1/-1;grid-row:2;gap:20px}
- #forget{grid-column:2;grid-row:3/5;justify-self:end;min-height:44px}
+ #likes{grid-column:1/-1;grid-row:1}
+ #forget{grid-column:2;grid-row:2/4;justify-self:end;min-height:44px}
 }
 </style>
 <body class="start">
@@ -176,22 +181,21 @@ button:disabled{opacity:.5;cursor:default}
 <a id="png">下载 PNG 文件</a>
 </dialog>
 <dialog id="xhsCard" aria-labelledby="xhsTitle">
- <div class="row"><b id="xhsTitle">小红书 · 梅笑</b><button type="button" id="closeXhs" aria-label="关闭二维码">关闭</button></div>
- <p>哪一步不好用？来小红书告诉我吧。</p>
+ <div class="row"><b id="xhsTitle">联系作者 · 梅笑</b><button type="button" id="closeXhs">关闭</button></div>
  <img alt="梅笑的小红书主页二维码" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAhwAAAIcAQAAAACVhUrRAAAD9ElEQVR4nO2dYY6jMAyFk2j/0xvs/Y81NyAn8Cq2Ywym3Y4oFW3e06iCAJ+INJbNSwiZ0mHVcpyREiBRgEQBEgVIFCBRgEQBEgVIFCBRgEQB8gGQbLq17dZy43a321pq3pz88js5pnLwehYgUYDsiFhpomVjbo3tGDemqW3rYdn1JxPRfJ3uFECCADkdki2PTJRviWbOMjXTT8s1lnG2J59wJwdUjlzcBUgUIE9BMtdmGj4cR5J6JHw+rju/FyBRgET92WmrmeqNUspSrUlL+ojuFECCADk9dsi2plkTTQufOfOhPFHLOry7Ovlld1IACQLkEyBVnbPEUldNNFH+q9bB7slX7M4hlWOXiwAZJe/QprmqP0BsF1hz240nX6g7BZAgQN7hUaeeWcQlsEazrJfUwxfCo74vQAZ63sn8S+wSLI3T7HMNiY1Qb/LgQ5frTgEkCJCTY6eyk1ZzyyxVH3U0NCbK02wXZMs+S+N1ulMACQLk5JpN1MuzzRwDnWnAu1rLcdzo9ALUbDsCZDivIHcjWtNQ+21pSP2ClpUW66Dno+t0pwASBMi5eYdcuiHnD2wSjV0ih5B37guQr4ek/v+/2Gg0a1wsZpoEjpRw/Le+9jrdKYAEAfKmOTlUb1KTZe+tcbuc0Is3nWDwujspgAQB8hl5h/r7BcmGdTgZ6a+N/vgSDuM7dwXIWD4b9XpssdFst4eMnuNf6kHs7AiQwWKHluRi4eNjSg/15yPEzn0BMt74ztznfAZvzc/MWflyiJ0dATKYRz2nlc+2HhtdHDk/mQ2xsy9AxoqdZIsVmF9tEeStaV+wIXb2BcjXQ9Iq6dg0aRcvmwRk6Ql556EAGQYy6YoE5J9rWLbY1EruZYQrdueQyrHLRYB8PSS52ms7oCNa3DY3/cC/4IO8sydAxqrZyI3drEZIXUVn5yxC7OwIkLHmUWeZitPe4pltmnRb5YM35CU4WTznhDspgAQBcmVIcumDd2c3Ayd61OuaDXnnvgAZbk5O2gSOWdNuSFSF551HAmQwr4C1HHJe9HbXUhJiZ1+AjPK8k61h0hHQtp5hf9dA30rgJ52265YveN2dFECCAPm07yCQVmvmS1uK2VZuqNnuCpCBILl/2iD3BT9p7gOjsi6oWxT01Ds5oHLk4i5AogB5ai13Ul+6/cnKHlq/iZUtK4HIYu+X604BJAiQ90Iqhwx/eUc+xCOVW/uwyA+v4cbqs0Mv353fCZAoQJ77DkLllT9ZYhSYV2DZR0dRL9edAkgQIO8Y32matksWiF2wneGG9Qr+I0C+HpIffpTqOdXrdKcAEgRIFCBRgEQBEgVIFCBRgEQBEgVIFCBRL/EK/gEc7ZGXGZ1KzAAAAABJRU5ErkJggg==">
- <a href="https://www.xiaohongshu.com/user/profile/61d98c63000000001000a423" target="_blank" rel="noopener noreferrer">打开小红书主页 ↗</a>
+ <p>欢迎反馈，也欢迎晒成品</p>
+ <div id="contact">
+  <a href="https://www.xiaohongshu.com/user/profile/61d98c63000000001000a423" target="_blank" rel="noopener noreferrer">小红书 ↗</a>
+  <a href="https://github.com/henrymeihao" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+ </div>
 </dialog>
 <footer>
  <div id="likes">
-  <button id="support" type="button" aria-describedby="freeLike">喜欢豆格<small id="supportCount" aria-live="polite">全站 …</small></button>
-  <small id="freeLike">免费点赞，可连点，不会扣费</small>
+  <button id="support" type="button" title="免费点赞，可连点，不会扣费">喜欢豆格<small id="supportCount" aria-live="polite">…</small></button>
+  <button id="showXhs" type="button" aria-haspopup="dialog" aria-controls="xhsCard"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>联系作者</button>
   <small id="likeStatus" role="status"></small>
  </div>
  <span>MARD 221 色 · 请以实物为准</span>
- <div id="contact">
-  <a href="https://github.com/henrymeihao" target="_blank" rel="noopener noreferrer" title="作者的 GitHub 主页">联系作者 ↗</a>
-  <button id="showXhs" type="button" aria-haspopup="dialog" aria-controls="xhsCard">小红书二维码</button>
- </div>
  <button id="forget">清除本机草稿</button>
  <span>色卡 <a href="https://github.com/maxcleme/beadcolors/blob/d54a845b0f2eac288a071d4cc883431a58c902f8/raw/mard.csv">beadcolors</a> · <a href="https://github.com/maxcleme/beadcolors/blob/d54a845b0f2eac288a071d4cc883431a58c902f8/LICENSE">MIT</a></span>
 </footer>
@@ -250,6 +254,7 @@ let likesTotal=null,queuedLikes=0,sendTimer,thanksTimer,inFlight=0
 function likeMessage(text){
  clearTimeout(thanksTimer)
  $('likeStatus').textContent=text
+ if(text)thanksTimer=setTimeout(()=>likeMessage(''),3000)
 }
 async function syncLikes(n=0){
  const controller=new AbortController()
@@ -264,13 +269,12 @@ async function syncLikes(n=0){
   const {total}=await response.json()
   if(!Number.isSafeInteger(total)||total<0)throw Error('total')
   likesTotal=Math.max(likesTotal??0,total)
-  $('supportCount').textContent=`全站 ${likesTotal.toLocaleString('zh-CN')} 次`
+  $('supportCount').textContent=likesTotal.toLocaleString('zh-CN',likesTotal>=100000?{notation:'compact'}:{})
   if(n&&!queuedLikes&&inFlight===1){
-   likeMessage('谢谢你的喜欢！')
-   thanksTimer=setTimeout(()=>likeMessage(''),1600)
+   likeMessage('')
   }
  }catch(error){
-  if(likesTotal===null)$('supportCount').textContent='总数暂不可用'
+  if(likesTotal===null)$('supportCount').textContent='—'
   if(n)likeMessage(error.message==='429'?'点得太快啦，请稍后再试':'未能确认点赞，请稍后再试')
  }finally{
   clearTimeout(timeout)
@@ -285,6 +289,13 @@ function sendLikes(){
  syncLikes(n)
 }
 $('support').onclick=()=>{
+ if(navigator.onLine&&(liveLikes||debugStats)){
+  const plus=document.createElement('b')
+  plus.textContent='+1'
+  plus.setAttribute('aria-hidden','true')
+  $('support').append(plus)
+  setTimeout(()=>plus.remove(),650)
+ }
  if(!liveLikes){
   if(debugStats)track('support_author','none')
   likeMessage(debugStats?'调试模式，未计入全站':'请在豆格官网点赞')
@@ -293,7 +304,7 @@ $('support').onclick=()=>{
  if(!navigator.onLine){likeMessage('当前离线，联网后再来点赞吧');return}
  track('support_author','none')
  queuedLikes++
- likeMessage(`+${queuedLikes} · 正在送出喜欢`)
+ likeMessage('')
  if(queuedLikes===1)sendTimer=setTimeout(sendLikes,450)
  if(queuedLikes===10)sendLikes()
 }
@@ -305,7 +316,7 @@ if(liveLikes){
   if(document.hidden)sendLikes()
   else syncLikes()
  })
-}else $('supportCount').textContent=debugStats?'调试模式':'仅在线可用'
+}else $('supportCount').textContent=debugStats?'0':'—'
 let imageSource='sample'
 const used=new Set()
 function trackOnce(name){
