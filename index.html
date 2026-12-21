@@ -158,7 +158,7 @@ button:disabled{opacity:.5;cursor:default}
 <p>自动匹配 MARD 色号，算好每色用量。<br>下载一张图，就能照着拼。</p>
 <button id="pick"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M4 18l5-5 3 3 5-6 4 5"/></svg>选择图片</button>
 <small>也可拖入或粘贴 JPG、PNG、WebP</small>
-<button id="try">用这只小猫试试</button>
+<button id="try">用这只小狗试试</button>
 </div>
 <div id="editor">
 <label><span class="row">长边格数 <output id="sizeText"></output></span><input type="range" min="12" max="100" value="32" id="size"></label>
@@ -194,16 +194,16 @@ button:disabled{opacity:.5;cursor:default}
  <a href="https://github.com/henrymeihao" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
 </dialog>
 <dialog id="installHelp" aria-labelledby="installTitle">
- <div class="row"><b id="installTitle">将豆格保存到桌面</b><button type="button" id="closeInstall">关闭</button></div>
+ <div class="row"><b id="installTitle">安装豆格</b><button type="button" id="closeInstall">关闭</button></div>
  <ol id="installSteps"></ol>
- <small>添加后，点桌面上的豆格图标就能打开。</small>
+ <small id="installHint"></small>
 </dialog>
 <footer>
  <div id="likes">
   <button id="support" type="button" title="免费点赞，可连点，不会扣费">喜欢豆格<small id="supportCount" aria-live="polite">…</small></button>
   <button id="showXhs" type="button" aria-haspopup="dialog" aria-controls="xhsCard"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>联系作者</button>
   <small id="likeStatus" role="status"></small>
-  <button id="installApp" type="button" hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7 12h10M12 7v10"/></svg>保存到桌面</button>
+  <button id="installApp" type="button" hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7 12h10M12 7v10"/></svg><span id="installLabel"></span></button>
  </div>
  <span>MARD 221 色 · 请以实物为准</span>
  <button id="forget">清除本机草稿</button>
@@ -235,15 +235,18 @@ window.addEventListener('appinstalled',()=>{
  installPrompt=null
  updateInstall()
 })
-function installInstructions(ua,touch){
+function installGuide(ua,touch){
  if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&touch>1))
-  return ['用 Safari 打开豆格，轻点「分享」。如果没看到，先点「更多」。','选择「添加到主屏幕」。','如果有「作为网页 App 打开」选项，请开启它，再点「添加」。']
+  return {label:'添加到主屏幕',steps:['在 Safari 中轻点「共享」。找不到时，先打开页面菜单。','向下滑动，选「添加到主屏幕」。','如有「作为网页 App 打开」，请开启，再点「添加」。'],hint:'下次轻点主屏幕上的豆格图标，就能直接打开。'}
  if(/Android/.test(ua))
-  return ['用 Chrome 打开豆格，点右上角的 ⋮ 菜单。','选择「添加到主屏幕」或「安装应用」，按提示确认。']
+  return {label:'添加到主屏幕',steps:['用 Chrome 打开豆格，点右上角的 ⋮。','选「安装并创建快捷方式」或「添加到主屏幕」，按提示确认。'],hint:'下次点豆格图标，就能直接打开。'}
  if(/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Chromium/.test(ua))
-  return ['在 Safari 的「文件」菜单中选择「添加到程序坞」。','点「添加」，之后从程序坞打开豆格。']
- return ['用 Chrome 或 Edge 打开豆格。','点地址栏的安装图标，或在浏览器菜单中找到安装此网站的选项，按提示确认。']
+  return {label:'添加到程序坞',steps:['在 Safari 的「文件」菜单中选择「添加到程序坞」。','点击「添加」。'],hint:'下次从程序坞打开豆格。'}
+ return {label:'安装豆格',steps:['用 Chrome 或 Edge 打开豆格。','点击地址栏的安装图标，按提示确认。'],hint:'安装后，搜索「豆格」就能直接打开。'}
 }
+const guide=installGuide(navigator.userAgent,navigator.maxTouchPoints)
+$('installLabel').textContent=$('installTitle').textContent=guide.label
+$('installHint').textContent=guide.hint
 $('closeInstall').onclick=()=>$('installHelp').close()
 $('installApp').onclick=async()=>{
  if(installPrompt){
@@ -254,7 +257,7 @@ $('installApp').onclick=async()=>{
   catch{/* 浏览器未能显示安装提示时，改用手动步骤。 */}
   finally{$('installApp').disabled=false}
  }
- $('installSteps').replaceChildren(...installInstructions(navigator.userAgent,navigator.maxTouchPoints).map(text=>{
+ $('installSteps').replaceChildren(...guide.steps.map(text=>{
   const item=document.createElement('li')
   item.textContent=text
   return item
@@ -379,6 +382,51 @@ function trackOnce(name){
 }
 const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
 const sample=make(32,32)
+let sampleId='dog'
+function drawSample(id){
+ sampleId=id
+ sample.clearRect(0,0,32,32)
+ if(id==='dog'){
+  const half=[
+   '..........kkkkkk',
+   '.......kkkoooooo',
+   '....kkkoooooooow',
+   '...kbbkoooooooww',
+   '..kbbkooooooooww',
+   '..kbbkooooooowww',
+   '.kbbbkowwoooowww',
+   '.kbbkoooooooowww',
+   '.kbbkooookkkooww',
+   'kbbbkooookkkooww',
+   'kbbbkooookkkowww',
+   'kbbbkooooooowwww',
+   'kbbbkoppwwwwwwww',
+   'kbbbkpppwwwwwwkk',
+   '.kbbkwwwwwwwwwwk',
+   '..kkkwwwwwwkwwwk',
+   '....kwwwwwwwkkkr',
+   '.....kwwwwwwkrrp',
+   '......kkwwwwwkpp',
+   '.......kkkkwwwkk',
+   '......kdrrrkkkkk',
+   '.....kokdrrrrrrr',
+   '....koookddrrryy',
+   '....kooowkkdryyy',
+   '....koowwwwkddyy',
+   '...kkkoowwwwkkdd',
+   '..kwwwkkwwwwwwkk',
+   '..kwwwwwkwwwwwww',
+   '..kwkwkwkwwwwwww',
+   '...kkkkkkkkkkkkk'
+  ]
+  sprite(0,1,half.map(row=>row+[...row].reverse().join('')))
+  pixel(9,9,'w')
+  pixel(20,9,'w')
+  return
+ }
+ // Drafts made before the dog was introduced reference the original cat.
+ drawCat()
+}
 function pixel(x,y,k){
  sample.fillStyle=({k:'#482d2a',o:'#ffac44',b:'#d7692b',w:'#fff6de',p:'#ff9a94',r:'#f8413a',d:'#ca2437',g:'#538146',l:'#91c347',y:'#ffd54d'})[k]
  sample.fillRect(x,y,1,1)
@@ -386,6 +434,7 @@ function pixel(x,y,k){
 function sprite(x,y,lines){
  lines.forEach((line,j)=>[...line].forEach((k,i)=>{if(k!=='.')pixel(x+i,y+j,k)}))
 }
+function drawCat(){
 sprite(3,2,[
 '....kkk............kkk....',
 '...kookk..........kkook...',
@@ -421,6 +470,8 @@ sprite(20,21,['.kkkk.','kwwwwk','kwwwwk','.kwwwk','..kkk.'])
 sprite(0,6,['..y..','..y..','yyyyy','..y..','..y..'])
 sprite(26,1,['.rr.rr','rrrrrr','.rrrr.','..rr..'])
 sprite(27,20,['..y..','.yyy.','yyyyy','.yyy.','..y..'])
+}
+drawSample('dog')
 function lab([r,g,b]){
  const [R,G,B]=[r,g,b].map(v=>v<=10?v/3294.6:((v/255+.055)/1.055)**2.4)
  const l=Math.cbrt(.41222*R+.53633*G+.05145*B),m=Math.cbrt(.2119*R+.6807*G+.1074*B),s=Math.cbrt(.0883*R+.28172*G+.62998*B)
@@ -973,7 +1024,7 @@ function transaction(db,action){
 async function saveDraft(){
  if(restoring)return
  const sequence=++revision
- const state={file:currentFile,size:$('size').value,limit:$('limit').value,clear:$('clear').checked,selection,mode,focusCode,mask,enabled,rim:$('rim').checked}
+ const state={file:currentFile,sampleId:currentFile?null:sampleId,size:$('size').value,limit:$('limit').value,clear:$('clear').checked,selection,mode,focusCode,mask,enabled,rim:$('rim').checked}
  $('storage').textContent='正在保存…'
  try{
   const db=await database
@@ -999,6 +1050,7 @@ async function restore(){
    request.onerror=()=>reject(request.error)
   })
   if(!state||loadId)return
+  if(!state.file)drawSample(state.sampleId==='dog'?'dog':'cat')
   const bitmap=state.file?await decodeImage(state.file):sample.canvas
   if(loadId)return
   restoring=true
