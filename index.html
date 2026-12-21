@@ -47,9 +47,12 @@ i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001;flex
 #download:active,#pick:active{transform:translate(2px,2px);box-shadow:1px 2px var(--ink)}
 footer{padding:25px 0;flex-wrap:wrap}svg{vertical-align:middle}
 #contact{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
-#contact #support{position:relative;background:#fff;border:1px solid #aac6da;border-radius:24px;padding:0 14px;color:var(--ink);font-weight:600;text-decoration:none;gap:6px}
-#support::before{content:'♥';font-size:16px;color:#cb4260}
-#supportCount{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:400;color:#50647a;pointer-events:none}
+#likes{display:grid;justify-items:center;gap:5px;flex-basis:100%;margin-bottom:6px}
+#support{display:flex;align-items:center;gap:8px;min-height:46px;background:#fff;border:1px solid #aac6da;border-radius:24px;padding:0 18px;color:var(--ink);font-size:14px;font-weight:600}
+#support::before{content:'♥';font-size:19px;color:#cb4260}
+#support:active{background:#fff1f5}
+#supportCount{border-left:1px solid var(--line);padding-left:10px;font-variant-numeric:tabular-nums}
+#likeStatus{color:#9e314d;min-height:18px}
 #xhsCard p{margin:6px 0 0;color:#50647a;font-size:13px}
 #contact>*{display:inline-flex;align-items:center;min-height:44px;color:var(--blue);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0}
 #xhsCard{width:min(90vw,292px);text-align:center}
@@ -120,8 +123,9 @@ button:disabled{opacity:.5;cursor:default}
  label{margin:0 0 18px}
  footer{font-size:11px;display:grid;grid-template-columns:1fr auto;gap:0 8px}
  footer span{grid-column:1}
- #contact{grid-column:1/-1;grid-row:1;margin-bottom:24px;gap:20px 14px}
- #forget{grid-column:2;grid-row:2/4;justify-self:end;min-height:44px}
+ #likes{grid-column:1/-1;grid-row:1;margin-bottom:0}
+ #contact{grid-column:1/-1;grid-row:2;gap:20px}
+ #forget{grid-column:2;grid-row:3/5;justify-self:end;min-height:44px}
 }
 </style>
 <body class="start">
@@ -178,9 +182,13 @@ button:disabled{opacity:.5;cursor:default}
  <a href="https://www.xiaohongshu.com/user/profile/61d98c63000000001000a423" target="_blank" rel="noopener noreferrer">打开小红书主页 ↗</a>
 </dialog>
 <footer>
+ <div id="likes">
+  <button id="support" type="button" aria-describedby="freeLike">喜欢豆格<small id="supportCount" aria-live="polite">全站 …</small></button>
+  <small id="freeLike">免费点赞，可连点，不会扣费</small>
+  <small id="likeStatus" role="status"></small>
+ </div>
  <span>MARD 221 色 · 请以实物为准</span>
  <div id="contact">
-  <button id="support" type="button">支持作者<small id="supportCount" aria-live="polite"></small></button>
   <a href="https://github.com/henrymeihao" target="_blank" rel="noopener noreferrer" title="作者的 GitHub 主页">联系作者 ↗</a>
   <button id="showXhs" type="button" aria-haspopup="dialog" aria-controls="xhsCard">小红书二维码</button>
  </div>
@@ -236,28 +244,68 @@ function track(name,source){
    referrerPolicy:'origin',keepalive:true}).catch(()=>{})
  }catch{}
 }
-const supportKey='douge:support:v1'
-let supports=0,thanksTimer
-function loadSupports(){
- try{
-  const saved=Number(localStorage.getItem(supportKey))
-  if(Number.isSafeInteger(saved)&&saved>=0)supports=saved
- }catch{}
-}
-function showSupports(){
- $('supportCount').textContent=supports?`你已支持 ${supports} 次`:''
-}
-loadSupports()
-showSupports()
-$('support').onclick=()=>{
- loadSupports()
- supports++
- try{localStorage.setItem(supportKey,String(supports))}catch{}
- $('supportCount').textContent=`+1 谢谢你 · ${supports} 次`
+const likesURL='https://douge-likes.obsidian-context-bridge.workers.dev/likes'
+const liveLikes=!debugStats&&location.origin==='https://henrymeihao.github.io'&&location.pathname.startsWith('/douge/')
+let likesTotal=null,queuedLikes=0,sendTimer,thanksTimer,inFlight=0
+function likeMessage(text){
  clearTimeout(thanksTimer)
- thanksTimer=setTimeout(showSupports,1100)
- track('support_author','none')
+ $('likeStatus').textContent=text
 }
+async function syncLikes(n=0){
+ const controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),8000)
+ if(n)inFlight++
+ try{
+  const response=await fetch(likesURL+(n?'?n='+n:''),{
+   method:n?'POST':'GET',credentials:'omit',referrerPolicy:'no-referrer',
+   keepalive:!!n,signal:controller.signal
+  })
+  if(!response.ok)throw Error(String(response.status))
+  const {total}=await response.json()
+  if(!Number.isSafeInteger(total)||total<0)throw Error('total')
+  likesTotal=Math.max(likesTotal??0,total)
+  $('supportCount').textContent=`全站 ${likesTotal.toLocaleString('zh-CN')} 次`
+  if(n&&!queuedLikes&&inFlight===1){
+   likeMessage('谢谢你的喜欢！')
+   thanksTimer=setTimeout(()=>likeMessage(''),1600)
+  }
+ }catch(error){
+  if(likesTotal===null)$('supportCount').textContent='总数暂不可用'
+  if(n)likeMessage(error.message==='429'?'点得太快啦，请稍后再试':'未能确认点赞，请稍后再试')
+ }finally{
+  clearTimeout(timeout)
+  if(n)inFlight--
+ }
+}
+function sendLikes(){
+ clearTimeout(sendTimer)
+ if(!queuedLikes)return
+ const n=queuedLikes
+ queuedLikes=0
+ syncLikes(n)
+}
+$('support').onclick=()=>{
+ if(!liveLikes){
+  if(debugStats)track('support_author','none')
+  likeMessage(debugStats?'调试模式，未计入全站':'请在豆格官网点赞')
+  return
+ }
+ if(!navigator.onLine){likeMessage('当前离线，联网后再来点赞吧');return}
+ track('support_author','none')
+ queuedLikes++
+ likeMessage(`+${queuedLikes} · 正在送出喜欢`)
+ if(queuedLikes===1)sendTimer=setTimeout(sendLikes,450)
+ if(queuedLikes===10)sendLikes()
+}
+if(liveLikes){
+ syncLikes()
+ window.addEventListener('online',()=>{likeMessage('');syncLikes()})
+ window.addEventListener('pagehide',sendLikes)
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)sendLikes()
+  else syncLikes()
+ })
+}else $('supportCount').textContent=debugStats?'调试模式':'仅在线可用'
 let imageSource='sample'
 const used=new Set()
 function trackOnce(name){

@@ -1,0 +1,14 @@
+{
+  "name": "douge-likes",
+  "main": "index.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "LIKES", "class_name": "Likes" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Likes"] }],
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "492381", "simple": { "limit": 60, "period": 60 } }
+  ]
+}
